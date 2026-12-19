@@ -5,12 +5,12 @@ for it. Remote: `https://github.com/gwcksn/gwstack` (public), branch `main`.
 
 ## Rule: keep the repo in sync
 
-When Gilang asks for any enhancement, change or fix to gwstack:
+When the user asks for any enhancement, change or fix to gwstack:
 
 1. Edit the files here (`SKILL.md`, `test.md`, `ship.md`, `README.md`).
 2. Commit with a short message in the style of `git log --oneline`.
 3. Push to `origin main`.
-4. Tell him the commit and what changed in one or two lines.
+4. Tell them the commit and what changed in one or two lines.
 
 The commit and push is part of the request. Do not ask again. Never force push.
 
