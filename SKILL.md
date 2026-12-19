@@ -18,7 +18,7 @@ Gilang writes short prompts. This file holds the process, so he never has to rep
 There is no task system. Never look up, create or update a task anywhere (no task-management-agent). If he gives an id or number, use it as the label as-is. Otherwise make a short kebab-case id from the ask (for example `add-dark-mode`) and tell him it in one line. Use it everywhere a task id goes: plan file name, `/gwstack test add-dark-mode`, `/gwstack done add-dark-mode`.
 
 ## Size
-- **Tweak**: text, spacing, one obvious bug, about one file. Use the id already open in this chat (make one if none). Build, then one check plus one wrong-input case, then he looks. No plan file, no `/clear`.
+- **Tweak**: text, spacing, one obvious bug, about one file. Use the id already open in this chat (make one if none). Show a plan of two or three lines in the terminal and wait for his yes. Then build, one check plus one wrong-input case, then he looks. No plan file, no `/clear`.
 - **Feature**: new behaviour, database or API change, several files. All 7 steps.
 If unsure, say in one line which size you picked and carry on.
 
@@ -27,12 +27,25 @@ If unsure, say in one line which size you picked and carry on.
 
 ## Steps
 1. **Task id.** Settle the id (see above). A small follow-up goes under the open id, not a new one. Nothing else to do here.
-2. **Plan** (he decides). Read only the code the task touches. Ask first: is it needed, does the project already have it, does the platform already do it? Then send all your questions in one round, numbered, each with your recommended answer, so he can reply "1 yes, 2 b". Then a short plan: goal, what changes, what stays, what "working" means, test scenarios (normal, wrong input, edge). State your assumptions. Repeat until he says OK, then write the plan file. No long spec; if the repo uses OpenSpec, use it only when he asks.
+2. **Plan** (he approves). Nothing is built until he says yes.
+   - Read only the code the task touches. Ask first: is it needed, does the project already have it, does the platform already do it?
+   - If something is unclear, send all questions in one round, numbered, each with your recommended answer, so he can reply "1 yes, 2 b". Wait for the answers before writing the plan.
+   - Show the plan in the terminal, in the reply itself (not only in a file), in this shape:
+     - **Goal**: one line.
+     - **Changes**: files to touch, one line each.
+     - **Stays**: what is not touched.
+     - **Working means**: how he will know it works.
+     - **Scenarios**: table of normal, wrong input and edge cases.
+     - **Assumptions** and **Risks**: short lists.
+   - End with exactly: "Approve? (yes, or tell me what to change)". Then stop.
+   - Until he approves: no code edits, no plan file, no commands that change anything. Only yes, ok or approve counts. A question or a correction is not approval.
+   - If he asks for changes, update the plan and show the whole plan again, with the changed lines marked. Repeat until he approves.
+   - After approval, write the plan file, then go to step 3. No long spec; if the repo uses OpenSpec, use it only when he asks.
 3. **Build.** The smallest complete change, in the project's existing style. Touch only what the task needs. Run typecheck, lint or build, showing only failures. Add the changed files to the plan file. Feature size ends with exactly: "Built. Run `/clear`, then `/gwstack test <id>`."
 4. **Test**, 5. **Fix**, 6. **Eye test** (he decides): see [test.md](test.md).
 7. **Done** (he decides): see [ship.md](ship.md).
 
-Loops: 2 repeats until he approves; 4 and 5 repeat until scenarios pass; 6 goes back to 5 while he still sees problems.
+Loops: 2 repeats until he approves (nothing is built before that); 4 and 5 repeat until scenarios pass; 6 goes back to 5 while he still sees problems.
 
 ## Stop rules
 - The same bug fails twice after a fix: stop. Tell him what you know, what you tried and your best guess. No third attempt without his input.
