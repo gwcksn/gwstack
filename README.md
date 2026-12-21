@@ -12,25 +12,28 @@ task id -> plan (you approve) -> build -> test -> fix -> eye test (you look) -> 
 git clone https://github.com/gwcksn/gwstack ~/.claude/skills/gwstack
 ```
 
-Then use `/gwstack <ask>` in Claude Code, or just describe a coding task.
+Then use `/gwstack <ask>` in Claude Code, or just describe a coding task. Needs Python 3 for the helper script.
 
 ## Modes
 
 | Command | What it does |
 |---|---|
-| `/gwstack <ask or id>` | Pick the size, start at step 1 |
-| `/gwstack tweak <what>` | Small change: short plan (plan mode), your approval, build, one check, you look |
+| `/gwstack <ask or id>` | Checks the chat size, picks the size (tweak or feature) by itself, starts at step 1 |
 | `/gwstack test <id>` | Steps 4 to 6 from the plan file |
-| `/gwstack done <id>` | Step 7: commit, push, summary |
+| `/gwstack done <id>` | Step 7: mark done, commit, push, summary |
 
 ## Files
 
-- `SKILL.md`: modes, size, plan file, steps 1 to 3, stop rules
+- `SKILL.md`: start check, profile, size, plan file, steps 1 to 3, stop rules
 - `test.md`: scenarios, fix, eye test
 - `ship.md`: done and ship
+- `scripts/gwstack_plan.py`: plan files and checks (`new`, `status`, `note`, `files`, `result`, `list`, `ctx`, `profile`, `risky`)
 
-## Plan step
+## How it works
 
-Planning runs in Claude Code's plan mode. The plan (goal, changes, what stays, what "working" means, scenarios, assumptions, risks) comes up as the native approve / reject prompt. Nothing is edited or built until you approve. Corrections show the whole plan again.
-
-Plan files are kept outside the repo, in `~/.claude/gwstack/plans/<repo>/<id>.md`.
+- **One task per chat.** A new task in a chat that is already big (over 100k tokens, or that already approved a plan) asks you to `/clear` first.
+- **Planning runs in Claude Code's plan mode.** The plan comes up as the native approve / reject prompt. Nothing is built until you approve.
+- **Plan file.** After approval, `gwstack_plan.py new` copies only Goal, Working means, Scenarios and Changes from the plan-mode plan into `~/.claude/gwstack/plans/<repo>/<id>.md`. That file carries status, changed files and the latest test results across `/clear`. It is kept outside the repo.
+- **Tweaks.** Small, exact follow-ups skip plan mode: your message is the approval.
+- **Risky changes.** After building, the script checks the diff for auth, SQL, data and money. If it finds any, you're offered one fresh review of the diff.
+- **Work profile (optional).** List path prefixes (a Claude config dir or repo folders) in `~/.config/gwstack/work-dirs`, one per line. There, gwstack reads the task from your task-management skill and offers to set it done. Everywhere else, no task system is touched.

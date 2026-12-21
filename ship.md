@@ -1,10 +1,14 @@
 # gwstack: done and ship (step 7)
 
-1. **Mark done.** Write "done" at the top of the plan file. No task system.
-2. **Commit and push.** Offer in one line. After their yes:
-   - Commit only this task's files. Never unrelated changes, `.env` files or secrets. Check `git status` first.
+`gp` means `python3 ~/.claude/skills/gwstack/scripts/gwstack_plan.py`, run from inside the project.
+
+1. **Mark done.** `gp status <id> done`.
+2. **Task system** (only when `gp profile` says `work` and a task-management skill is available): ask in one line "Set task <id> done, 100%?" Only after their yes, update it with that skill. In `personal`, skip this step entirely.
+3. **Commit and push.** Offer in one line. After their yes:
+   - Commit only this task's files (`gp show <id>` lists them under Files changed). Never unrelated changes, `.env` files or secrets. Check `git status` first.
    - Match the repo's message style (`git log --oneline -5`).
    - Push the current branch. Never force push. Never push or merge into main, master or production branches unless the user asks for exactly that.
-3. **Summary line.** Offer one line the user can paste, for example "Done: <what> (<id>)".
-4. **Deploy** only when the user asks. Confirm the environment (staging or production) first.
-5. Suggest `/clear` before the next task.
+   - Add the commit to the plan file: `gp status <id> done "committed <hash>"`.
+4. **Summary line.** Offer one line the user can paste, for example "Done: <what> (<id>)". In `work`, make it a stand-up line.
+5. **Deploy** only when the user asks. Confirm the environment (staging or production) first.
+6. Suggest `/clear` before the next task.

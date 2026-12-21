@@ -7,10 +7,11 @@ for it. Remote: `https://github.com/gwcksn/gwstack` (public), branch `main`.
 
 When the user asks for any enhancement, change or fix to gwstack:
 
-1. Edit the files here (`SKILL.md`, `test.md`, `ship.md`, `README.md`).
-2. Commit with a short message in the style of `git log --oneline`.
-3. Push to `origin main`.
-4. Tell them the commit and what changed in one or two lines.
+1. Edit the files here (`SKILL.md`, `test.md`, `ship.md`, `README.md`, `scripts/`).
+2. Check the script still runs: `python3 -m py_compile scripts/gwstack_plan.py`.
+3. Commit with a short message in the style of `git log --oneline`.
+4. Push to `origin main`.
+5. Tell them the commit and what changed in one or two lines.
 
 The commit and push is part of the request. Do not ask again. Never force push.
 
@@ -18,13 +19,16 @@ The commit and push is part of the request. Do not ask again. Never force push.
 
 | File | Purpose |
 |---|---|
-| `SKILL.md` | Entry point: modes, size, plan file, steps 1 to 3, stop rules |
+| `SKILL.md` | Entry point: start check, profile, size, plan file, steps 1 to 3, stop rules |
 | `test.md` | Steps 4 to 6: scenarios, fix, eye test |
-| `ship.md` | Step 7: done, commit, push |
+| `ship.md` | Step 7: done, task (work profile only), commit, push |
+| `scripts/gwstack_plan.py` | Plan file writes and checks: ctx, profile, risky |
 | `README.md` | Public description of the flow |
 
 ## Keep out of the repo
 
 - No secrets, passwords, tokens or API keys. The repo is public.
 - No plan files. They live in `~/.claude/gwstack/plans/` and are never committed.
-- No task-management integration (removed on purpose; ask before adding it back).
+- No personal names, paths or project names. The work-profile list lives in
+  `~/.config/gwstack/work-dirs` on the machine, not here.
+- The task system is used only in the work profile. Don't make it run in personal projects.

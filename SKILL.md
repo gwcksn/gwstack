@@ -1,47 +1,63 @@
 ---
 name: gwstack
 description: A development flow for coding work in the user's projects (task, plan, build, test, eye test, done). Use when the user gives a task id or name, says "we are working on …", asks for a feature or bug fix in a code project, or types /gwstack. Not for non-coding workflows.
-argument-hint: "<task-id or ask> | test <task-id> | tweak <what> | done <task-id>"
+argument-hint: "<task-id or ask> | test <task-id> | done <task-id>"
 ---
 
 # gwstack
 
 The user writes short prompts. This file holds the process, so the user never has to repeat it. Reply in short, plain sentences and tables.
 
+`gp` below means `python3 ~/.claude/skills/gwstack/scripts/gwstack_plan.py`, run from inside the project. It owns the plan file and the checks. Use its output; don't guess these things yourself.
+
 ## Mode, from $ARGUMENTS
 - `test <id>`: steps 4 to 6, starting from the plan file. Follow [test.md](test.md).
-- `tweak <what>`: Tweak size, below.
 - `done <id>`: step 7. Follow [ship.md](ship.md).
-- Anything else (task id, localhost URL, screenshot, description): pick the size, start at step 1.
+- Anything else (task id, localhost URL, screenshot, description, or the old `tweak <what>`): go to Start.
+
+## Start: chat size first
+For a new task (not a follow-up on the id already open in this chat), run `gp ctx` before anything else.
+- `clear-first`: reply with only "This chat is at <N>k tokens<, and already has <open id>>. Run `/clear`, then `/gwstack <the ask>`." and stop. If the user answers "continue here", go on.
+- `ok`: go on.
+Follow-ups on the open id skip this check.
+
+## Profile
+Run `gp profile` once per chat.
+- `personal`: there is no task system. Never look up, create or update a task anywhere.
+- `work`: if the user gives a task id and a task-management skill is available, read that task (title, description, acceptance) before planning. Don't create tasks unless asked. Step 7 offers to set it done (see ship.md).
 
 ## Task id
-There is no task system. Never look up, create or update a task anywhere (no task-management-agent). If the user gives an id or number, use it as the label as-is. Otherwise make a short kebab-case id from the ask (for example `add-dark-mode`) and tell them it in one line. Use it everywhere a task id goes: plan file name, `/gwstack test add-dark-mode`, `/gwstack done add-dark-mode`.
+If the user gives an id or number, use it as the label as-is. Otherwise make a short kebab-case id from the ask (for example `add-dark-mode`) and tell them it in one line. Use it everywhere a task id goes: plan file, `/gwstack test add-dark-mode`, `/gwstack done add-dark-mode`.
 
-## Size
-- **Tweak**: text, spacing, one obvious bug, about one file. Use the id already open in this chat (make one if none). Enter plan mode (EnterPlanMode), put a plan of two or three lines in it, and wait for their approval. Then build, one check plus one wrong-input case, then the user looks. No plan file, no `/clear`.
-- **Feature**: new behaviour, database or API change, several files. All 7 steps.
-If unsure, say in one line which size you picked and carry on.
+## Size: you decide, the user never has to say
+- **Tweak**: a follow-up or small fix where the user's message already says exactly what to change (text, spacing, one obvious bug, a style fix), about one file, with no choice to make. Their message is the approval: no plan mode. If there is one choice, ask it in one line with your recommendation. Build, run one check plus one wrong-input case, then the user looks. Log it with `gp note <id> "<what changed>"` (make the id and `gp new <id>` first if none is open). No `/clear`.
+- **Feature**: new behaviour, database or API change, several files, or any real choice. All 7 steps.
+A tweak that grows (a second file with logic, data, an API, a choice) becomes a Feature: stop and plan. If unsure, say in one line which size you picked and carry on.
 
 ## Plan file
-`~/.claude/gwstack/plans/<repo-folder-name>/<task-id>.md`. It is outside the repo, so it is never committed. It holds: goal, what "working" means, assumptions, decisions, test scenarios, files changed, test results. Keep it under about 60 lines. Update it at each step: it is what survives `/clear`.
+`gp path <id>` gives `~/.claude/gwstack/plans/<repo>/<id>.md`, outside the repo, never committed. It is the working state that survives `/clear`: Status, Goal, Working means, Scenarios, Changes, Decisions and follow-ups, Files changed, Test results. Only `gp` writes it: `new`, `status`, `note`, `files`, `result`. `gp` warns when the file is over 60 lines; then shorten old notes.
+
+Claude Code's own plan-mode file is the approval copy: full context and reasoning, overwritten by the next plan in the same chat, not found again after `/clear`. Never copy it whole: `gp new` keeps only the four sections the next chat needs.
 
 ## Steps
-1. **Task id.** Settle the id (see above). A small follow-up goes under the open id, not a new one. Nothing else to do here.
+1. **Task id.** Settle the id (above). A small follow-up goes under the open id, not a new one.
 2. **Plan** (the user approves, in Claude Code plan mode). Nothing is built until the user approves.
    - Call EnterPlanMode first. Everything in this step, including reading code and asking questions, happens inside plan mode, which is read-only.
    - Read only the code the task touches. Ask first: is it needed, does the project already have it, does the platform already do it?
-   - If something is unclear, send all questions in one round, numbered, each with your recommended answer, so the user can reply "1 yes, 2 b". Wait for the answers before writing the plan.
-   - Submit the plan with ExitPlanMode, so the user gets the native approve / reject prompt. Do not write it as a plain reply and do not write the plan file yet. Use this shape:
-     - **Goal**: one line.
-     - **Changes**: files to touch, one line each.
-     - **Stays**: what is not touched.
-     - **Working means**: how the user will know it works.
-     - **Scenarios**: table of normal, wrong input and edge cases.
-     - **Assumptions** and **Risks**: short lists.
-   - Do not ask "Approve?" in text: the plan-mode prompt is the approval. Approve means go ahead. Reject, or feedback on the prompt, is not approval.
-   - If the user asks for changes, update the plan and call ExitPlanMode again with the whole plan, changed lines marked. Repeat until approved.
-   - After approval (plan mode is off), write the plan file, then go to step 3. No long spec; if the repo uses OpenSpec, use it only when the user asks.
-3. **Build.** The smallest complete change, in the project's existing style. Touch only what the task needs. Run typecheck, lint or build, showing only failures. Add the changed files to the plan file. Feature size ends with exactly: "Built. Run `/clear`, then `/gwstack test <id>`."
+   - If something is unclear, ask all questions in one round, each with your recommended answer. Wait for the answers before writing the plan.
+   - Submit the plan with ExitPlanMode, so the user gets the native approve / reject prompt. Use these headings exactly, so `gp new` can pick them up:
+     - `## Goal`: one line.
+     - `## Changes`: files to touch, one line each.
+     - `## Stays`: what is not touched.
+     - `## Working means`: how the user will know it works.
+     - `## Scenarios`: table of normal, wrong input and edge cases.
+     - `## Assumptions` and `## Risks`: short lists.
+     Context and reasoning may go above them; they stay in the plan-mode file only.
+   - Do not ask "Approve?" in text: the plan-mode prompt is the approval. Reject, or feedback on the prompt, is not approval. On feedback, update the plan and call ExitPlanMode again with the whole plan, changed lines marked.
+   - After approval, run `gp new <id>`. If it prints MISSING, fill that section with `gp note`. Then go to step 3. No long spec; if the repo uses OpenSpec, use it only when the user asks.
+3. **Build.** The smallest complete change, in the project's existing style. Touch only what the task needs. Run typecheck, lint or build, showing only failures. Then run `gp files <id>`, `gp status <id> built` and `gp risky`.
+   - `risky: no`: Feature size ends with exactly: "Built. Run `/clear`, then `/gwstack test <id>`."
+   - `risky: yes`: end with: "Built. This touches <the files or code it named>. Want one fresh review of the diff first? Then run `/clear`, then `/gwstack test <id>`." Only after their yes, start one general-purpose subagent with the plan file path and `git diff`, asking for real bugs only. Report its findings in a short table and fix only what they agree to.
 4. **Test**, 5. **Fix**, 6. **Eye test** (the user decides): see [test.md](test.md).
 7. **Done** (the user decides): see [ship.md](ship.md).
 
@@ -52,12 +68,13 @@ Loops: 2 repeats until the user approves (nothing is built before that); 4 and 5
 - "Fixed" needs proof: the actual output or screen, never "should work now".
 - The user corrects the same mistake twice in a project: propose one line for that project's CLAUDE.md, or a lint rule. Add it after their yes.
 - Always ask first: production database, deploy, force push, deleting files, branches or data, merging into main or production branches. Commit and push only when the user asks or says yes in step 7.
+- A password or key typed in chat: never repeat it, never write it into the plan file or the repo (use `.env` or the platform's settings), and remind the user to change it.
 
 ## Usage rules
 Every step rereads the whole chat, so keep it small:
-- One task per chat. Suggest `/clear` between tasks.
+- One task per chat. The Start check enforces it.
 - Show only the end and the failures of long command output (`| tail -40`, quiet flags).
 - Cheapest check first: command or API call, then page text, console and network, then a screenshot only when looks matter.
 - Read the parts of a file you need, not whole large files.
-- No subagents unless the user asks. The only one you may offer is the risky-change review in test.md.
+- No subagents unless the user asks. The only one you may offer is the risky-change review in step 3.
 - No long recaps. A table or a one-line status is enough.
