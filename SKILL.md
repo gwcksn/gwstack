@@ -55,9 +55,10 @@ Claude Code's own plan-mode file is the approval copy: full context and reasonin
      Context and reasoning may go above them; they stay in the plan-mode file only.
    - Do not ask "Approve?" in text: the plan-mode prompt is the approval. Reject, or feedback on the prompt, is not approval. On feedback, update the plan and call ExitPlanMode again with the whole plan, changed lines marked.
    - After approval, run `gp new <id>`. If it prints MISSING, fill that section with `gp note`. Then go to step 3. No long spec; if the repo uses OpenSpec, use it only when the user asks.
-3. **Build.** The smallest complete change, in the project's existing style. Touch only what the task needs. Run typecheck, lint or build, showing only failures. Then run `gp files <id>`, `gp status <id> built` and `gp risky`.
-   - `risky: no`: Feature size ends with exactly: "Built. Run `/clear`, then `/gwstack test <id>`."
-   - `risky: yes`: end with: "Built. This touches <the files or code it named>. Want one fresh review of the diff first? Then run `/clear`, then `/gwstack test <id>`." Only after their yes, start one general-purpose subagent with the plan file path and `git diff`, asking for real bugs only. Report its findings in a short table and fix only what they agree to.
+3. **Build.** The smallest complete change, in the project's existing style. Touch only what the task needs. Run typecheck, lint or build, showing only failures. Then run `gp files <id>`, `gp status <id> built`, `gp risky` and `gp ctx --after-build`.
+   - `risky: yes`: first say "Built. This touches <the files or code it named>. Want one fresh review of the diff first?" and wait. Only after their yes, start one general-purpose subagent with the plan file path and `git diff`, asking for real bugs only. Report its findings in a short table and fix only what they agree to. After the review, or their no, go on below.
+   - `test-here` (150k or less): say "Built. Testing now." and go straight to step 4 in this chat, following [test.md](test.md). The user types nothing.
+   - `clear-first` (over 150k): Feature size ends with exactly: "Built. Run `/clear`, then `/gwstack test <id>`."
 4. **Test**, 5. **Fix**, 6. **Eye test** (the user decides): see [test.md](test.md).
 7. **Done** (the user decides): see [ship.md](ship.md).
 

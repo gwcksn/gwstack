@@ -15,7 +15,8 @@ Plan files live outside the repo: ~/.claude/gwstack/plans/<repo>/<id>.md
   result <id>              replace "Test results" with stdin (latest round only)
   list                     ids and status for this repo
   check <id>               line count; warns over 60
-  ctx                      size of the current chat, and whether to /clear first
+  ctx                      before a new task: clear-first over 100k or after a plan here
+  ctx --after-build        after a build: test-here up to 150k, else clear-first
   profile                  work or personal (work turns on the task system)
   risky                    does the current diff touch auth, SQL, data or money?
 """
@@ -28,7 +29,8 @@ import subprocess
 import sys
 
 MAX_LINES = 60
-CTX_LIMIT = 100_000
+CTX_LIMIT = 100_000          # new task: history is no use, clearing is free
+CTX_AFTER_BUILD = 150_000    # after a build: test in the same chat up to here
 SECTIONS = ["Goal", "Working means", "Scenarios", "Changes",
             "Decisions and follow-ups", "Files changed", "Test results"]
 KEEP_FROM_PLAN = ["Goal", "Working means", "Scenarios", "Changes"]
@@ -275,7 +277,7 @@ def cmd_check(pid):
     print(f"{n} lines" + (f" (over {MAX_LINES})" if n > MAX_LINES else " (ok)"))
 
 
-def cmd_ctx():
+def cmd_ctx(after_build=False):
     sid = os.environ.get("CLAUDE_CODE_SESSION_ID", "")
     files = glob.glob(os.path.join(config_dir(), "projects", "*", sid + ".jsonl")) if sid else []
     if not files:  # fall back to the newest chat for this folder or repo
@@ -305,8 +307,12 @@ def cmd_ctx():
                     tasks += 1
         if d.get("isCompactSummary"):
             tasks += 1
-    verdict = "clear-first" if tokens > CTX_LIMIT or tasks >= 1 else "ok"
-    print(f"ctx: {tokens // 1000}k tokens, {tasks} plan(s) already approved or compacted here -> {verdict}")
+    if after_build:
+        verdict = "clear-first" if tokens > CTX_AFTER_BUILD else "test-here"
+        print(f"ctx: {tokens // 1000}k tokens (limit {CTX_AFTER_BUILD // 1000}k after a build) -> {verdict}")
+    else:
+        verdict = "clear-first" if tokens > CTX_LIMIT or tasks >= 1 else "ok"
+        print(f"ctx: {tokens // 1000}k tokens, {tasks} plan(s) already approved or compacted here -> {verdict}")
     print(f"session: {os.path.basename(f)[:-6]}")
 
 
@@ -377,7 +383,7 @@ def main(a):
         elif c == "check":
             cmd_check(rest[0])
         elif c == "ctx":
-            cmd_ctx()
+            cmd_ctx("--after-build" in rest)
         elif c == "profile":
             cmd_profile()
         elif c == "risky":

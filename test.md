@@ -2,7 +2,7 @@
 
 `gp` means `python3 ~/.claude/skills/gwstack/scripts/gwstack_plan.py`, run from inside the project.
 
-Start with `gp show <id>` and `gp status <id> testing`. If there is no plan file, rebuild a short one: `gp new <id>` (it reads the newest plan-mode file, if any), then fill the gaps from the task and `git diff` with `gp note`. Say so in one line.
+This runs either right after the build in the same chat (step 3 said `test-here`) or in a fresh chat from `/gwstack test <id>`. Either way, start with `gp show <id>` and `gp status <id> testing`. If there is no plan file, rebuild a short one: `gp new <id>` (it reads the newest plan-mode file, if any), then fill the gaps from the task and `git diff` with `gp note`. Say so in one line.
 
 ## 4. Scenarios first, then run them
 The plan file already has the scenarios from the approved plan. Add any that are missing with `gp note` before testing:

@@ -19,7 +19,7 @@ Then use `/gwstack <ask>` in Claude Code, or just describe a coding task. Needs 
 | Command | What it does |
 |---|---|
 | `/gwstack <ask or id>` | Checks the chat size, picks the size (tweak or feature) by itself, starts at step 1 |
-| `/gwstack test <id>` | Steps 4 to 6 from the plan file |
+| `/gwstack test <id>` | Steps 4 to 6 from the plan file (only needed when a build ends over 150k) |
 | `/gwstack done <id>` | Step 7: mark done, commit, push, summary |
 
 ## Files
@@ -27,11 +27,12 @@ Then use `/gwstack <ask>` in Claude Code, or just describe a coding task. Needs 
 - `SKILL.md`: start check, profile, size, plan file, steps 1 to 3, stop rules
 - `test.md`: scenarios, fix, eye test
 - `ship.md`: done and ship
-- `scripts/gwstack_plan.py`: plan files and checks (`new`, `status`, `note`, `files`, `result`, `list`, `ctx`, `profile`, `risky`)
+- `scripts/gwstack_plan.py`: plan files and checks (`new`, `status`, `note`, `files`, `result`, `list`, `ctx`, `ctx --after-build`, `profile`, `risky`)
 
 ## How it works
 
 - **One task per chat.** A new task in a chat that is already big (over 100k tokens, or that already approved a plan) asks you to `/clear` first.
+- **Testing starts by itself.** After a build, if the chat is at 150k tokens or less, testing begins in the same chat. Above that, you're asked to `/clear` and run `/gwstack test <id>`, because a fresh chat makes each test step much cheaper. (Claude can't run `/clear` itself.)
 - **Planning runs in Claude Code's plan mode.** The plan comes up as the native approve / reject prompt. Nothing is built until you approve.
 - **Plan file.** After approval, `gwstack_plan.py new` copies only Goal, Working means, Scenarios and Changes from the plan-mode plan into `~/.claude/gwstack/plans/<repo>/<id>.md`. That file carries status, changed files and the latest test results across `/clear`. It is kept outside the repo.
 - **Tweaks.** Small, exact follow-ups skip plan mode: your message is the approval.
