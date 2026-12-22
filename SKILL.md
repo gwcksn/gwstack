@@ -29,18 +29,21 @@ Run `gp profile` once per chat.
 ## Ponytail
 After the Start check, and before reading code, planning, building or fixing, load the `ponytail:ponytail` skill with the Skill tool, once per chat. This covers tweaks, features and `test <id>`. It decides how much code to write; this file decides the steps. Where they differ, this file wins: fixed replies such as "Built. Testing now." stay exactly as written, with Ponytail's skipped or risk note (if any) on the line before. If the skill is not installed, say so in one line and go on.
 
+## Security
+Decide what must be protected before building; Ponytail then keeps that code small. Rules live in [security.md](security.md) by topic. Never read the whole file: `gp rules <topic> ...` prints only the topics you name, `gp rules` lists them. Load a topic once per chat.
+
 ## Task id
 If the user gives an id or number, use it as the label as-is. Otherwise make a short kebab-case id from the ask (for example `add-dark-mode`) and tell them it in one line. Use it everywhere a task id goes: plan file, `/gwstack test add-dark-mode`, `/gwstack done add-dark-mode`.
 
 ## Size: you decide, the user never has to say
 - **Tweak**: a follow-up or small fix where the user's message already says exactly what to change (text, spacing, one obvious bug, a style fix), about one file, with no choice to make. Their message is the approval: no plan mode. If there is one choice, ask it in one line with your recommendation. Build, run one check plus one wrong-input case, then the user looks. Log it with `gp note <id> "<what changed>"` (make the id and `gp new <id>` first if none is open). No `/clear`.
 - **Feature**: new behaviour, database or API change, several files, or any real choice. All 7 steps.
-A tweak that grows (a second file with logic, data, an API, a choice) becomes a Feature: stop and plan. If unsure, say in one line which size you picked and carry on.
+A tweak that grows (a second file with logic, data, an API, a choice), or that changes login, permissions or secrets, becomes a Feature: stop and plan. After any other tweak run `gp risky` and handle its answer as in step 3. If unsure, say in one line which size you picked and carry on.
 
 ## Plan file
-`gp path <id>` gives `~/.claude/gwstack/plans/<repo>/<id>.md`, outside the repo, never committed. It is the working state that survives `/clear`: Status, Goal, Working means, Scenarios, Changes, Decisions and follow-ups, Files changed, Test results. Only `gp` writes it: `new`, `status`, `note`, `files`, `result`. `gp` warns when the file is over 60 lines; then shorten old notes.
+`gp path <id>` gives `~/.claude/gwstack/plans/<repo>/<id>.md`, outside the repo, never committed. It is the working state that survives `/clear`: Status, Goal, Working means, Scenarios, Security, Changes, Decisions and follow-ups, Files changed, Test results. Only `gp` writes it: `new`, `status`, `note`, `files`, `result`. `gp` warns when the file is over 60 lines; then shorten old notes.
 
-Claude Code's own plan-mode file is the approval copy: full context and reasoning, overwritten by the next plan in the same chat, not found again after `/clear`. Never copy it whole: `gp new` keeps only the four sections the next chat needs.
+Claude Code's own plan-mode file is the approval copy: full context and reasoning, overwritten by the next plan in the same chat, not found again after `/clear`. Never copy it whole: `gp new` keeps only the five sections the next chat needs.
 
 ## Steps
 1. **Task id.** Settle the id (above). A small follow-up goes under the open id, not a new one.
@@ -53,13 +56,15 @@ Claude Code's own plan-mode file is the approval copy: full context and reasonin
      - `## Changes`: files to touch, one line each.
      - `## Stays`: what is not touched.
      - `## Working means`: how the user will know it works.
-     - `## Scenarios`: table of normal, wrong input and edge cases.
+     - `## Scenarios`: table of normal, wrong input and edge cases, plus at least one abuse case when Security applies.
+     - `## Security`: `Topics:` (names from `gp rules`), then one short line each: who can reach this, which input is not trusted, what could be stolen or broken, the rules for this task. Specific to this task, no general advice. If nothing applies: `None: <why>`.
      - `## Assumptions` and `## Risks`: short lists.
      Context and reasoning may go above them; they stay in the plan-mode file only.
    - Do not ask "Approve?" in text: the plan-mode prompt is the approval. Reject, or feedback on the prompt, is not approval. On feedback, update the plan and call ExitPlanMode again with the whole plan, changed lines marked.
    - After approval, run `gp new <id>`. If it prints MISSING, fill that section with `gp note`. Then go to step 3. No long spec; if the repo uses OpenSpec, use it only when the user asks.
-3. **Build.** The smallest complete change, in the project's existing style. Touch only what the task needs. Run typecheck, lint or build, showing only failures. Then run `gp files <id>`, `gp status <id> built`, `gp risky` and `gp ctx --after-build`.
-   - `risky: yes`: first say "Built. This touches <the files or code it named>. Want one fresh review of the diff first?" and wait. Only after their yes, start one general-purpose subagent with the plan file path and `git diff`, asking for real bugs only. Report its findings in a short table and fix only what they agree to. After the review, or their no, go on below.
+3. **Build.** If the plan's Security section names topics, run `gp rules` for them first. The smallest complete change, in the project's existing style. Touch only what the task needs. Run typecheck, lint or build, showing only failures. Then run `gp files <id>`, `gp status <id> built`, `gp risky` and `gp ctx --after-build`.
+   - `risky: self-check` or `review`: run `gp rules` for the topics it named that are not loaded yet, check your own diff against them and fix what breaks a rule. A match can be harmless; then move on without comment. If a real one is missing from the plan's Security section, add it and an abuse case with `gp note`.
+   - `risky: review`, after the self-check: say "Built. This touches <the serious topics and files it named>. Want one fresh review of the diff first?" and wait. Only after their yes, start one general-purpose subagent with the plan file path, `git diff` plus the new untracked files, and the `gp rules` command for those topics. Ask for real bugs and security holes only: each hole needs who the attacker is, the input they send, the path through the code to the damage, and the smallest fix; no path, no finding. Report its findings in a short table and fix only what they agree to. After the review, or their no, go on below.
    - `test-here` (150k or less): say "Built. Testing now." and go straight to step 4 in this chat, following [test.md](test.md). The user types nothing.
    - `clear-first` (over 150k): Feature size ends with exactly: "Built. Run `/clear`, then `/gwstack test <id>`."
 4. **Test**, 5. **Fix**, 6. **Eye test** (the user decides): see [test.md](test.md).

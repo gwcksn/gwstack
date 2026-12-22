@@ -12,13 +12,15 @@ The plan file already has the scenarios from the approved plan. Add any that are
 | # | Scenario | Type | How to check |
 |---|---|---|---|
 
-Type is normal, wrong input or edge. A feature needs at least one wrong-input and one edge case. A tweak needs one wrong-input case. "It is a small change" is never a reason to skip them.
+Type is normal, wrong input, edge or abuse. A feature needs at least one wrong-input and one edge case. A tweak needs one wrong-input case. When the plan's Security section names topics, or `gp risky` found a real one, add at least one abuse case: someone trying to misuse this (`gp rules <topic>` ends with examples). "It is a small change" is never a reason to skip them.
 
 Run them cheapest first:
 - **Command or API**: curl or a CLI call. Check the status, the body and, when relevant, the database row.
 - **Web page**: use the project's own browser-testing skill first, if it has one (for example a browser-test or smoke-test skill). It knows the URL and test accounts. Otherwise use Claude in Chrome: load its tools in one ToolSearch call, open a new tab, and read page text, console and network before taking any screenshot. Take screenshots only for how things look. No Playwright unless the project uses it.
 - **Phone or tablet**: only when the user asks or the plan says so. Check the device is connected first; if not, ask them to plug it in. Build and install with the project's own script, then the user tests by hand or you read the logs.
 - **Automated tests**: run the existing ones for the area you touched. Add a test only where the project already has tests for that area.
+
+Abuse cases are really run, not reasoned about, and only against a local or dev copy with test data. Never production. If there is no such copy, list the case under "Not tested". It passes when the attempt is refused and nothing changed or leaked: check the data, not only the status code.
 
 ## 5. Fix
 Fix the cause, not the symptom. Rerun only the scenarios that failed, plus anything the fix could break. The stop rule in SKILL.md applies: the same bug failing twice means stop and report.

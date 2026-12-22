@@ -6,7 +6,7 @@ Plan files live outside the repo: ~/.claude/gwstack/plans/<repo>/<id>.md
 
   new <id> [--from FILE]   create the plan file from the approved plan-mode plan
                            (newest plan-mode file if --from is left out); keeps only
-                           Goal, Working means, Scenarios and Changes
+                           Goal, Working means, Scenarios, Security and Changes
   path <id>                print the plan file path
   show <id>                print the plan file
   status <id> <word> [note]  set the Status line: planned|built|testing|done
@@ -18,8 +18,13 @@ Plan files live outside the repo: ~/.claude/gwstack/plans/<repo>/<id>.md
   ctx                      before a new task: clear-first over 100k or after a plan here
   ctx --after-build        after a build: test-here up to 150k, else clear-first
   profile                  work or personal (work turns on the task system)
-  risky                    does the current diff touch auth, SQL, data or money?
+  risky                    security topics the current diff touches, and whether to
+                           offer a review (serious) or self-check (minor)
+  rules [topic ...]        print those topics from security.md (no topic: list them)
+  secrets                  keys, passwords or .env files in uncommitted changes and
+                           unpushed commits; exit 1 if any. Never prints the value
 """
+import base64
 import datetime
 import glob
 import json
@@ -31,13 +36,13 @@ import sys
 MAX_LINES = 60
 CTX_LIMIT = 100_000          # new task: history is no use, clearing is free
 CTX_AFTER_BUILD = 150_000    # after a build: test in the same chat up to here
-SECTIONS = ["Goal", "Working means", "Scenarios", "Changes",
+SECTIONS = ["Goal", "Working means", "Scenarios", "Security", "Changes",
             "Decisions and follow-ups", "Files changed", "Test results"]
-KEEP_FROM_PLAN = ["Goal", "Working means", "Scenarios", "Changes"]
+KEEP_FROM_PLAN = ["Goal", "Working means", "Scenarios", "Security", "Changes"]
 
 
 def sh(*cmd):
-    r = subprocess.run(cmd, capture_output=True, text=True)
+    r = subprocess.run(cmd, capture_output=True, text=True, errors="replace")
     return r.stdout.strip() if r.returncode == 0 else ""
 
 
@@ -190,6 +195,8 @@ def match_section(name):
         return "Working means"
     if n.startswith("scenario") or n.startswith("test scenario"):
         return "Scenarios"
+    if n.startswith("security"):
+        return "Security"
     if n.startswith("changes") or n.startswith("files to change") or n.startswith("files"):
         return "Changes"
     return None
@@ -328,33 +335,227 @@ def cmd_profile():
     print("personal")
 
 
-RISKY_PATH = re.compile(r"((?<![a-z])(auth\w*|login|logout|signin|signup|passwords?|permissions?|roles?|"
-                        r"admin|polic(y|ies)|migrations?|schema|payments?|billing|checkout|invoices?|"
-                        r"pricing|prices?|wallet|refunds?|commissions?|secrets?|credentials?)(?![a-z])"
-                        r"|\.sql$|(^|/)supabase/|(^|/)prisma/|(^|/)\.env)", re.I)
-RISKY_TEXT = re.compile(r"(CREATE TABLE|ALTER TABLE|DROP TABLE|DROP COLUMN|DROP POLICY|DELETE FROM|"
-                        r"TRUNCATE|GRANT |REVOKE |ROW LEVEL SECURITY|CREATE POLICY|service_role|"
-                        r"bcrypt|signInWith\w*|signOut|password|stripe)", re.I)
+# ---------- security: what the diff touches, the rules for it, leaked secrets ----------
+
+SECURITY_MD = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "security.md")
+EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
+SKIP_RISKY = re.compile(r"((^|/)docs/|\.(md|txt|rst|svg|css|scss|lock|map|png|jpe?g|webp)$|\.min\.\w+$|package-lock\.json$|pnpm-lock\.yaml$)", re.I)
+TEST_FILE = re.compile(r"((^|/)(tests?|__tests__|e2e|fixtures)/|[._](test|spec)\.\w+$|(^|/)test_\w+\.py$)", re.I)
+
+# (topic in security.md, serious?, pattern). Serious: offer a review. Minor: self-check.
+PATH_RULES = [(t, s, re.compile(p, re.I)) for t, s, p in [
+    ("login", True, r"(?<![a-z])(auth\w*|login|logout|signin|signup|passwords?|permissions?|roles?|admin|"
+                    r"middleware|(?<!privacy[-_])polic(y|ies))(?![a-z])"),
+    ("database", False, r"((?<![a-z])(migrations?|schema)(?![a-z])|\.sql$|(^|/)(supabase|prisma)/)"),
+    ("payments", True, r"(?<![a-z])(payments?|billing|checkout|invoices?|pricing|prices?|wallet|refunds?|"
+                       r"commissions?)(?![a-z])"),
+    ("secrets", True, r"((?<![a-z])(secrets?|credentials?)(?![a-z])|(^|/)\.env(?!\.(example|sample|template)$))"),
+    ("uploads", True, r"(?<![a-z])uploads?(?![a-z])"),
+    ("input", False, r"((^|/)api/|(^|/)route\.[jt]sx?$|(?<![a-z])webhooks?(?![a-z]))"),
+    ("mobile", False, r"(AndroidManifest\.xml|Info\.plist|\.entitlements)$"),
+    ("packages", False, r"(^|/)(package\.json|package-lock\.json|pnpm-lock\.yaml|yarn\.lock|bun\.lockb?|"
+                        r"requirements[\w.-]*\.txt|pyproject\.toml|uv\.lock|poetry\.lock|pubspec\.(yaml|lock)|"
+                        r"Cargo\.(toml|lock)|composer\.(json|lock)|go\.(mod|sum)|Gemfile(\.lock)?)$"),
+]]
+SQL = r"(select\b.+\bfrom|insert\s+into|update\b.+\bset|delete\s+from)\b"
+TEXT_RULES = [(t, s, re.compile(p, re.I)) for t, s, p in [
+    ("login", True, r"(bcrypt|argon2|signInWith\w*|signOut|password|jsonwebtoken|\bjwt\.|set_?cookie|"
+                    r"cookies\(\)\.set|session_?token|require_?(auth|admin|login|user)|is_?admin)"),
+    ("database", True, r"(CREATE POLICY|DROP POLICY|ALTER POLICY|ROW LEVEL SECURITY|SECURITY DEFINER|"
+                       r"\bGRANT\s+\w+.*\bTO\b|\bREVOKE\s+\w+.*\bFROM\b|DROP TABLE|DROP COLUMN|DELETE FROM|"
+                       r"\bTRUNCATE\s+(TABLE\b|\w+;))"),
+    ("database", False, r"(CREATE TABLE|ALTER TABLE|CREATE( OR REPLACE)? VIEW)"),
+    ("payments", True, r"\b(stripe|midtrans|xendit|paypal)"),
+    ("secrets", True, r"(service_role|\bsb_secret_|\bsk_(live|test)_|BEGIN [A-Z ]*PRIVATE KEY|"
+                      r"\b(NEXT_PUBLIC|VITE|EXPO_PUBLIC|REACT_APP|PUBLIC)_\w*(SECRET|PRIVATE|SERVICE|PASSWORD))"),
+    ("uploads", True, r"(\bmulter\b|formidable|busboy|UploadFile|extractall\(|createSignedUploadUrl|"
+                      r"type=[\"']file[\"'])"),
+    ("commands", True, r"(shell\s*[=:]\s*true|os\.system\(|os\.popen\(|child_process|(?<![.\w])exec(Sync)?\(|"
+                       r"(?<![.\w])eval\(|new Function\(|pickle\.loads?\(|yaml\.load\(|"
+                       r"Command::new\(\"(ba|z)?sh\"|runInShell:\s*true)"),
+    ("commands", True, r"(queryRawUnsafe|executeRawUnsafe|\w\(\s*`\s*" + SQL + r".*\$\{|"
+                       r"\bf(\"{1,3}|'{1,3})\s*" + SQL + r".*\{|[\"']\s*" + SQL + r"[^\"']*[\"']?[^\"']*[\"']\s*(\+|%\s|\.format\())"),
+    ("output", False, r"(dangerouslySetInnerHTML|\.innerHTML\s*\+?=|\bv-html\b|insertAdjacentHTML|document\.write\(|"
+                      r"mark_safe|\|\s*safe\s*\}\}|setJavaScriptEnabled)"),
+    ("urls", False, r"\b(fetch|axios(\.\w+)?|got|requests\.\w+|httpx\.\w+|urlopen|redirect)\(\s*"
+                    r"(await\s+)?(req|request|params|query|body|input|searchParams|user\w*)\s*[.\[(]"),
+    ("settings", False, r"(verify\s*=\s*False|rejectUnauthorized\W+false|NODE_TLS_REJECT|badCertificateCallback|"
+                        r"Allow-Origin\W+\*|allow_origins\W+\*|\bcors\(\s*\)|usesCleartextTraffic\W+true|"
+                        r"^\s*DEBUG\s*=\s*True)"),
+    ("ai", False, r"(@anthropic-ai|\bimport (anthropic|openai)|from [\"']?(anthropic|openai|ollama|ai)\b[\"']?|"
+                  r"api\.(anthropic|openai)\.com|generateText\(|streamText\()"),
+]]
+WATCH_REMOVED = ("login", "database")   # deleting an access check is as risky as adding one
+
+
+def diff_lines(text):
+    """Yield (file, line number, '+' or '-', line) from a `git diff -U0` or `git log -p -U0`."""
+    name, n, in_hunk = None, 0, False
+    for line in text.split("\n"):
+        h = re.match(r"^@@ -\S+ \+(\d+)", line)
+        if line.startswith("diff --git "):
+            in_hunk = False
+        elif h:
+            n, in_hunk = int(h.group(1)), True
+        elif not in_hunk:
+            m = re.match(r"^(---|\+\+\+) (?:[ab]/)(.*?)\t?$", line)
+            if m:   # a deleted file keeps its old name: "+++ /dev/null" does not match
+                name = m.group(2)
+        elif line.startswith("+"):
+            yield name, n, "+", line[1:]
+            n += 1
+        elif line.startswith("-"):
+            yield name, n, "-", line[1:]
+
+
+GIT_PATCH = ["-U0", "--no-ext-diff", "--no-color", "--src-prefix=a/", "--dst-prefix=b/"]
+
+
+def git(*args):
+    """git output, or stop: a failed check must never look like a clean one."""
+    r = subprocess.run(["git", "-c", "core.quotepath=off", *args], capture_output=True, text=True, errors="replace")
+    if r.returncode:
+        sys.exit("git failed, nothing was checked: " + r.stderr.strip())
+    return r.stdout
+
+
+def current_change():
+    """(changed file names, diff lines, untracked files too big to scan) against the last commit."""
+    os.chdir(repo_root())
+    base = "HEAD" if sh("git", "rev-parse", "--verify", "-q", "HEAD") else EMPTY_TREE
+    names = set(git("diff", "--name-only", "-z", base).split("\0"))
+    lines = list(diff_lines(git("diff", *GIT_PATCH, base)))
+    skipped = []
+    for n in git("ls-files", "--others", "--exclude-standard", "-z").split("\0"):
+        if not n:
+            continue
+        names.add(n)
+        if not os.path.isfile(n):
+            continue
+        if os.path.getsize(n) > 1_000_000:
+            skipped.append(n)
+            continue
+        with open(n, errors="replace") as f:
+            text = f.read()
+        if "\0" not in text:
+            lines += [(n, i, "+", l) for i, l in enumerate(text.splitlines(), 1)]
+    return names - {""}, lines, skipped
 
 
 def cmd_risky():
-    os.chdir(repo_root())
-    names = set(sh("git", "diff", "--name-only", "HEAD").splitlines())
-    names |= set(sh("git", "ls-files", "--others", "--exclude-standard").splitlines())
-    reasons = sorted({n for n in names if RISKY_PATH.search(n)})
-    diff = sh("git", "diff", "HEAD")
+    names, lines, _ = current_change()
+    found = {}   # topic -> [serious, {files}]
+
+    def hit(topic, serious, name):
+        t = found.setdefault(topic, [False, set()])
+        t[0] = t[0] or serious
+        t[1].add(name)
+
     for n in names:
-        if n not in sh("git", "ls-files").splitlines() and os.path.isfile(n) and os.path.getsize(n) < 200_000:
-            diff += open(n, errors="ignore").read()
-    hits = sorted({m.group(1).strip().lower() for m in RISKY_TEXT.finditer(diff)})
-    if reasons or hits:
-        print("risky: yes")
-        if reasons:
-            print("files: " + ", ".join(reasons[:10]))
-        if hits:
-            print("code: " + ", ".join(hits[:10]))
-    else:
+        if TEST_FILE.search(n):
+            continue
+        for topic, serious, rx in PATH_RULES:
+            if rx.search(n) and (topic == "packages" or not SKIP_RISKY.search(n)):
+                hit(topic, serious, n)
+    for n, _, sign, line in lines:
+        if not n or SKIP_RISKY.search(n) or TEST_FILE.search(n):
+            continue
+        for topic, serious, rx in TEXT_RULES:
+            if (sign == "+" or topic in WATCH_REMOVED) and rx.search(line[:2000]):
+                hit(topic, serious, n)
+    if not found:
         print("risky: no")
+        return
+    print("risky: " + ("review" if any(s for s, _ in found.values()) else "self-check"))
+    for topic, (serious, files) in sorted(found.items(), key=lambda x: (not x[1][0], x[0])):
+        fs = sorted(files)
+        print(f"- {topic}{' (serious)' if serious else ''}: " + ", ".join(fs[:4])
+              + (f" and {len(fs) - 4} more" if len(fs) > 4 else ""))
+    print("rules: gp rules " + " ".join(sorted(found)))
+
+
+def cmd_rules(topics):
+    with open(SECURITY_MD) as f:
+        _, _, order, body = parse(f.read())
+    if not topics:
+        print("topics: " + " ".join(order))
+        return
+    unknown = [t for t in topics if t not in body]
+    if unknown:
+        sys.exit(f"unknown topic: {' '.join(unknown)}. Topics: {' '.join(order)}")
+    for t in dict.fromkeys(topics):
+        print(f"## {t}\n" + "\n".join(body[t]).strip())
+
+
+SECRET_KINDS = [(k, re.compile(p)) for k, p in [
+    ("private key", r"-----BEGIN [A-Z ]*PRIVATE KEY-----"),
+    ("AWS key", r"\b(AKIA|ASIA)[0-9A-Z]{16}\b"),
+    ("Anthropic or OpenAI key", r"\bsk-[A-Za-z0-9_-]{20,}"),
+    ("Stripe key", r"\b[sr]k_(live|test)_[A-Za-z0-9]{16,}"),
+    ("GitHub token", r"\b(gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,})"),
+    ("GitLab token", r"\bglpat-[A-Za-z0-9_-]{20,}"),
+    ("Slack token", r"\bxox[abprs]-[A-Za-z0-9-]{10,}"),
+    ("Supabase secret key", r"\bsb_secret_[A-Za-z0-9_-]{16,}"),
+    ("Google API key (can be public by design)", r"\bAIza[0-9A-Za-z_-]{35}"),
+    ("npm token", r"\bnpm_[A-Za-z0-9]{36}"),
+    ("Telegram bot token", r"\b\d{8,10}:AA[A-Za-z0-9_-]{33}"),
+]]
+JWT = re.compile(r"\beyJ[A-Za-z0-9_-]{10,}\.(eyJ[A-Za-z0-9_-]{10,})\.[A-Za-z0-9_-]{10,}")
+URL_PASSWORD = re.compile(r"\b[a-z][a-z0-9+]*://[^\s:/@\"'`]+:([^\s@/\"'`]{6,})@", re.I)
+NAMED_SECRET = re.compile(r"(?:passwords?|passwd|secret|token|api_?key|private_?key|access_?key)[\"']?\s*[:=]\s*"
+                          r"[\"'`]([^\"'`\s]{12,})[\"'`]", re.I)
+PLACEHOLDER = re.compile(r"(your|example|changeme|change-me|placeholder|dummy|xxxx|\*\*\*|\.\.\.|[<>{}$()]|"
+                         r"^(process|os|import|env)\.|^[a-z]+([-_. /][a-z]+)*$|^https?:|^/)", re.I)
+SECRET_FILE = re.compile(r"((^|/)\.env(\.(?!example$|sample$|template$|dist$)[\w.-]+)?$|\.(pem|p12|pfx|jks|keystore)$|"
+                         r"(^|/)id_(rsa|ed25519|ecdsa)$|service[-_]?account[\w-]*\.json$)", re.I)
+
+
+def secret_kind(name, line):
+    for kind, rx in SECRET_KINDS:
+        if rx.search(line):
+            return kind
+    for m in JWT.finditer(line):
+        part = m.group(1)
+        try:
+            role = json.loads(base64.urlsafe_b64decode(part + "=" * (-len(part) % 4))).get("role")
+        except (ValueError, AttributeError):
+            role = None
+        if role != "anon":   # Supabase's anon key is meant to be public
+            return "signed token (JWT)"
+    m = URL_PASSWORD.search(line)
+    if m and not PLACEHOLDER.search(m.group(1)) and not re.search(r"@(localhost|127\.0\.0\.1)", line):
+        return "password in a URL"
+    if not TEST_FILE.search(name) and not re.search(r"\.(md|lock)$|-lock\.", name):
+        for m in NAMED_SECRET.finditer(line):
+            if not PLACEHOLDER.search(m.group(1)):
+                return "hardcoded password or key"
+    return None
+
+
+def cmd_secrets():
+    names, lines, skipped = current_change()
+    where = [(n, l, s, t, "") for n, l, s, t in lines]
+    files = [(n, "") for n in names if os.path.exists(n)]
+    if sh("git", "rev-parse", "--verify", "-q", "HEAD"):
+        # a key in an unpushed commit leaks on push, even if a later commit removed it
+        unpushed = ["HEAD", "--not", "--remotes"]
+        where += [(n, l, s, t, " (unpushed commit)")
+                  for n, l, s, t in diff_lines(git("log", "-p", "--format=", *GIT_PATCH, *unpushed))]
+        files += [(n, " (unpushed commit)") for n in
+                  set(git("log", "--format=", "--name-only", "--diff-filter=d", "-z", *unpushed).split("\0")) if n.strip()]
+    hits = {f"- {n.strip()}: secret file{tag}" for n, tag in files if SECRET_FILE.search(n.strip())}
+    for n, num, sign, text, tag in where:
+        kind = secret_kind(n, text[:5000]) if n and sign == "+" else None
+        if kind:
+            hits.add(f"- {n}:{num}: {kind}{tag}")
+    for n in skipped:
+        print(f"not scanned (over 1 MB): {n}")
+    if not hits:
+        print("secrets: none found")
+        return
+    print("secrets: FOUND")
+    print("\n".join(sorted(hits)[:20]) + (f"\n… and {len(hits) - 20} more" if len(hits) > 20 else ""))
+    sys.exit(1)
 
 
 def main(a):
@@ -388,6 +589,10 @@ def main(a):
             cmd_profile()
         elif c == "risky":
             cmd_risky()
+        elif c == "rules":
+            cmd_rules(rest)
+        elif c == "secrets":
+            cmd_secrets()
         else:
             sys.exit(f"unknown command {c!r}\n{__doc__}")
     except IndexError:
