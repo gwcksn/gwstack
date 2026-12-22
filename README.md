@@ -9,12 +9,12 @@ task id -> plan (you approve) -> build -> test -> fix -> eye test (you look) -> 
 ## Install
 
 ```bash
-git clone https://github.com/gwcksn/gwstack ~/.claude/skills/gwstack
+git clone https://github.com/gwcksn/gwstack ~/.claude/skills/gwstack && sh ~/.claude/skills/gwstack/install.sh
 ```
 
 Then use `/gwstack <ask>` in Claude Code, or just describe a coding task. Needs Python 3 for the helper script.
 
-Optional: gwstack loads the [Ponytail](https://github.com/DietrichGebert/ponytail) skill when the plugin is installed, to keep changes small. To have it on only inside gwstack, put `{"defaultMode": "off"}` in `~/.config/ponytail/config.json`.
+`install.sh` also installs the [Ponytail](https://github.com/DietrichGebert/ponytail) plugin (a third-party plugin), which gwstack loads to keep changes small. To skip it, leave off the `&& sh …/install.sh` part; gwstack works without it. To have it on only inside gwstack, put `{"defaultMode": "off"}` in `~/.config/ponytail/config.json`.
 
 ## Modes
 
