@@ -14,6 +14,8 @@ git clone https://github.com/gwcksn/gwstack ~/.claude/skills/gwstack
 
 Then use `/gwstack <ask>` in Claude Code, or just describe a coding task. Needs Python 3 for the helper script.
 
+Optional: gwstack loads the [Ponytail](https://github.com/DietrichGebert/ponytail) skill when the plugin is installed, to keep changes small. To have it on only inside gwstack, put `{"defaultMode": "off"}` in `~/.config/ponytail/config.json`.
+
 ## Modes
 
 | Command | What it does |

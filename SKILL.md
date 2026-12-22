@@ -26,6 +26,9 @@ Run `gp profile` once per chat.
 - `personal`: there is no task system. Never look up, create or update a task anywhere.
 - `work`: if the user gives a task id and a task-management skill is available, read that task (title, description, acceptance) before planning. Don't create tasks unless asked. Step 7 offers to set it done (see ship.md).
 
+## Ponytail
+After the Start check, and before reading code, planning, building or fixing, load the `ponytail:ponytail` skill with the Skill tool, once per chat. This covers tweaks, features and `test <id>`. It decides how much code to write; this file decides the steps. Where they differ, this file wins: fixed replies such as "Built. Testing now." stay exactly as written, with Ponytail's skipped or risk note (if any) on the line before. If the skill is not installed, say so in one line and go on.
+
 ## Task id
 If the user gives an id or number, use it as the label as-is. Otherwise make a short kebab-case id from the ask (for example `add-dark-mode`) and tell them it in one line. Use it everywhere a task id goes: plan file, `/gwstack test add-dark-mode`, `/gwstack done add-dark-mode`.
 
