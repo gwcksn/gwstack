@@ -43,6 +43,8 @@ A tweak that grows (a second file with logic, data, an API, a choice), or that c
 ## Plan file
 `gp path <id>` gives `~/.claude/gwstack/plans/<repo>-<key>/<id>.md`, outside the repo, never committed. It is the working state that survives `/clear`: Status, Goal, Working means, Scenarios, Security, Changes, Decisions and follow-ups, Files changed, Test results. Only `gp` writes it: `new`, `status`, `note`, `files`, `result`. `gp` warns when the file is over 60 lines; then shorten old notes.
 
+`gp new` also sets up the commit check, whichever step runs it. If it prints `commit check: on (new git pre-commit hook)`, tell the user in one line: commits in this project, also their own, are now checked for keys, and deleting the hook file `.git/hooks/pre-commit` turns it off. If it prints `commit check: NOT on`, tell them that in one line. A plain `commit check: on` needs no mention.
+
 Claude Code's own plan-mode file is the approval copy: full context and reasoning, overwritten by the next plan in the same chat, not found again after `/clear`. Never copy it whole: `gp new` keeps only the five sections the next chat needs.
 
 ## Steps
@@ -61,7 +63,7 @@ Claude Code's own plan-mode file is the approval copy: full context and reasonin
      - `## Assumptions` and `## Risks`: short lists.
      Context and reasoning may go above them; they stay in the plan-mode file only.
    - Do not ask "Approve?" in text: the plan-mode prompt is the approval. Reject, or feedback on the prompt, is not approval. On feedback, update the plan and call ExitPlanMode again with the whole plan, changed lines marked.
-   - After approval, run `gp new <id>`. If it prints MISSING, fill that section with `gp note`. If it prints `commit check: NOT on`, tell the user in one line. Then go to step 3. No long spec; if the repo uses OpenSpec, use it only when the user asks.
+   - After approval, run `gp new <id>`. If it prints MISSING, fill that section with `gp note`. Then go to step 3. No long spec; if the repo uses OpenSpec, use it only when the user asks.
 3. **Build.** If the plan's Security section names topics, run `gp rules` for them first. The smallest complete change, in the project's existing style. Touch only what the task needs. Run typecheck, lint or build, showing only failures. Then run `gp files <id>`, `gp status <id> built`, `gp risky` and `gp ctx --after-build`.
    - `risky: self-check` or `review`: run `gp rules` for the topics it named that are not loaded yet, check your own diff against them and fix what breaks a rule. A match can be harmless; then move on without comment. If a real one is missing from the plan's Security section, add it and an abuse case with `gp note`.
    - `risky: review`, after the self-check: say "Built. This touches <the serious topics and files it named>. Want one fresh review of the diff first?" and wait. Only after their yes, start one general-purpose subagent with the plan file path, `git diff` plus the new untracked files, and the `gp rules` command for those topics. Ask for real bugs and security holes only: each hole needs who the attacker is, the input they send, the path through the code to the damage, and the smallest fix; no path, no finding. Report its findings in a short table and fix only what they agree to. After the review, or their no, go on below.
