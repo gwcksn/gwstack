@@ -1,17 +1,20 @@
 #!/usr/bin/env python3
 """gwstack helper: plan files, chat size, profile and risky-diff checks.
 
-Plan files live outside the repo: ~/.claude/gwstack/plans/<repo>/<id>.md
-(override the root with GWSTACK_HOME). Run from inside the project.
+Plan files live outside the repo: ~/.claude/gwstack/plans/<repo>-<key>/<id>.md
+(override the root with GWSTACK_HOME). The key comes from the main checkout's path, so
+its git worktrees share the plans and another project with the same folder name doesn't.
+Older plans in plans/<repo>/ still open from there. Run from inside the project.
 
   new <id> [--from FILE]   create the plan file from the approved plan-mode plan
                            (newest plan-mode file if --from is left out); keeps only
-                           Goal, Working means, Scenarios, Security and Changes
+                           Goal, Working means, Scenarios, Security and Changes.
+                           Also sets up the commit check (see hook)
   path <id>                print the plan file path
   show <id>                print the plan file
   status <id> <word> [note]  set the Status line: planned|built|testing|done
   note <id> <text>         add a line under "Decisions and follow-ups"
-  files <id>               record changed files (git status) under "Files changed"
+  files <id>               record changed files (against the last commit) under "Files changed"
   result <id>              replace "Test results" with stdin (latest round only)
   list                     ids and status for this repo
   check <id>               line count; warns over 60
@@ -23,13 +26,21 @@ Plan files live outside the repo: ~/.claude/gwstack/plans/<repo>/<id>.md
   rules [topic ...]        print those topics from security.md (no topic: list them)
   secrets                  keys, passwords or .env files in uncommitted changes and
                            unpushed commits; exit 1 if any. Never prints the value
+  secrets --staged         the same, only for what is about to be committed
+  hook                     add a git pre-commit hook that runs `secrets --staged`; never
+                           touches a hook that is already there
+  handoff                  what the after-compact hook runs: print a short note on the plan
+                           open in this chat, or nothing
+  setup                    add the after-compact hook to Claude Code's settings.json
 """
 import base64
 import datetime
 import glob
+import hashlib
 import json
 import os
 import re
+import shlex
 import subprocess
 import sys
 
@@ -54,15 +65,27 @@ def config_dir():
     return os.path.expanduser(os.environ.get("CLAUDE_CONFIG_DIR") or "~/.claude")
 
 
-def plan_dir():
-    home = os.path.expanduser(os.environ.get("GWSTACK_HOME") or "~/.claude/gwstack")
-    return os.path.join(home, "plans", os.path.basename(repo_root()))
+def home():
+    return os.path.expanduser(os.environ.get("GWSTACK_HOME") or "~/.claude/gwstack")
+
+
+def plan_dirs():
+    """(this project's plan folder, the older folder that only used the repo's name)"""
+    common = sh("git", "rev-parse", "--git-common-dir")   # the same for every worktree
+    root = os.path.realpath(common or os.getcwd())
+    if os.path.basename(root) == ".git":
+        root = os.path.dirname(root)
+    key = hashlib.sha256(root.encode()).hexdigest()[:8]
+    plans = os.path.join(home(), "plans")
+    return (os.path.join(plans, f"{os.path.basename(root)}-{key}"),
+            os.path.join(plans, os.path.basename(repo_root())))
 
 
 def plan_path(pid):
     if not re.fullmatch(r"[A-Za-z0-9._-]+", pid):
         sys.exit(f"bad id {pid!r}: use letters, digits, dot, dash or underscore")
-    return os.path.join(plan_dir(), pid + ".md")
+    new, old = (os.path.join(d, pid + ".md") for d in plan_dirs())
+    return old if os.path.exists(old) and not os.path.exists(new) else new
 
 
 def today():
@@ -110,7 +133,26 @@ def load(pid):
 
 def save(p, parts):
     open(p, "w").write(render(*parts))
+    remember(p, parts[1])
     warn_size(p)
+
+
+def chat_file(sid):
+    """Where the plan open in this chat is noted, for `handoff`."""
+    return os.path.join(home(), "chats", sid) if re.fullmatch(r"[A-Za-z0-9-]+", sid or "") else None
+
+
+def remember(p, status):
+    f = chat_file(os.environ.get("CLAUDE_CODE_SESSION_ID"))
+    if not f:
+        return
+    if status.startswith("Status: done"):
+        if os.path.exists(f):
+            os.remove(f)
+        return
+    os.makedirs(os.path.dirname(f), exist_ok=True)
+    with open(f, "w") as out:
+        out.write(p)
 
 
 def warn_size(p):
@@ -227,6 +269,8 @@ def cmd_new(pid, src=None):
     print(f"from: {src or 'nothing (no plan-mode file found)'}")
     if missing:
         print("MISSING, fill in by hand: " + ", ".join(missing))
+    if sh("git", "rev-parse", "--git-dir"):
+        cmd_hook()
 
 
 def cmd_status(pid, word, note=""):
@@ -247,14 +291,12 @@ def cmd_note(pid, text):
 
 def cmd_files(pid):
     p, (title, status, order, body) = load(pid)
-    os.chdir(repo_root())
-    names = []
-    for line in sh("git", "status", "--porcelain").splitlines():
-        names.append(line[3:].split(" -> ")[-1])
+    names = current_change()[0] if sh("git", "rev-parse", "--git-dir") else set()
     name = "Files changed"
     ensure(order, body, name)
     old = {l[2:].strip("` ") for l in body[name] if l.startswith("- ")}
-    body[name] = [f"- `{n}`" for n in sorted(old | set(names))]
+    old = {n for n in old if os.path.lexists(n)}   # drops names that never existed or are gone
+    body[name] = [f"- `{n}`" for n in sorted(old | names)]
     save(p, (title, status, order, body))
     print(f"{len(body[name])} files recorded")
 
@@ -271,17 +313,70 @@ def cmd_result(pid):
 
 
 def cmd_list():
-    d = plan_dir()
-    for f in sorted(glob.glob(os.path.join(d, "*.md")), key=os.path.getmtime):
+    new, old = (glob.glob(os.path.join(glob.escape(d), "*.md")) for d in plan_dirs())
+    mine = {os.path.basename(f) for f in new}
+    for f in sorted(new + [f for f in old if os.path.basename(f) not in mine], key=os.path.getmtime):
         _, status, _, _ = parse(open(f).read())
         status = status or "Status: unknown"
-        print(f"{os.path.basename(f)[:-3]:32} {status[:80] + (' …' if len(status) > 80 else '')}")
+        print(f"{os.path.basename(f)[:-3]:32} {status[:80] + (' …' if len(status) > 80 else '')}"
+              + (" (older folder, shared by repo name)" if f in old else ""))
 
 
 def cmd_check(pid):
     p = plan_path(pid)
     n = len(open(p).read().splitlines())
     print(f"{n} lines" + (f" (over {MAX_LINES})" if n > MAX_LINES else " (ok)"))
+
+
+NEXT = {"planned": "step 3, build", "built": "step 4, test (test.md)",
+        "testing": "steps 4 to 6, test, fix and eye test (test.md)"}
+
+
+def cmd_handoff():
+    """Runs as a hook, so it stays quiet unless this chat has an open plan."""
+    try:
+        with open(chat_file(json.load(sys.stdin).get("session_id"))) as f:
+            p = f.read()
+        with open(p) as f:
+            title, status, _, body = parse(f.read())
+    except (OSError, ValueError, TypeError, AttributeError):
+        return
+    m = re.match(r"Status: (\w+)", status)
+    if not m or m.group(1) not in NEXT:
+        return
+    pid = os.path.basename(p)[:-3]
+
+    def short(name, n):
+        return [l.strip()[:300] for l in body.get(name, []) if l.strip()][-n:]
+
+    out = ["This chat was compacted. The gwstack plan open in it:", title, status]
+    out += ["Goal: " + " ".join(short("Goal", 3)), "Working means: " + " ".join(short("Working means", 3))]
+    notes = short("Decisions and follow-ups", 3)
+    out += ["Latest notes:"] + notes if notes else []
+    out += [f"Next: {NEXT[m.group(1)]}. `gp show {pid}` has the scenarios, security, files and results ({p})."]
+    print("\n".join(out))
+
+
+def cmd_setup():
+    f = os.path.join(config_dir(), "settings.json")
+    command = f"python3 {shlex.quote(os.path.abspath(__file__))} handoff"
+    entry = {"matcher": "compact", "hooks": [{"type": "command", "command": command}]}
+    try:
+        with open(f) as s:
+            settings = json.load(s)
+        if "gwstack_plan.py handoff" in json.dumps(settings).replace("'", ""):
+            print("after-compact hook: already on")
+            return
+        settings.setdefault("hooks", {}).setdefault("SessionStart", []).append(entry)
+    except FileNotFoundError:
+        settings = {"hooks": {"SessionStart": [entry]}}
+    except (ValueError, AttributeError):   # not plain JSON: never rewrite it
+        sys.exit(f"could not read {f}, so nothing was changed. Add this under hooks, SessionStart: {json.dumps(entry)}")
+    text = json.dumps(settings, indent=2, ensure_ascii=False) + "\n"
+    os.makedirs(os.path.dirname(f), exist_ok=True)
+    with open(f, "w") as s:
+        s.write(text)
+    print(f"after-compact hook: added to {f}")
 
 
 def cmd_ctx(after_build=False):
@@ -532,11 +627,38 @@ def secret_kind(name, line):
     return None
 
 
-def cmd_secrets():
-    names, lines, skipped = current_change()
+def cmd_hook():
+    line = f"python3 {shlex.quote(os.path.abspath(__file__))} secrets --staged"
+    shared = sh("git", "config", "core.hooksPath")   # a shared or tracked folder: not ours to write in
+    f = os.path.join(git("rev-parse", "--git-path", "hooks").strip(), "pre-commit")
+    if os.path.exists(f):
+        with open(f, errors="replace") as h:
+            if "gwstack_plan.py" in h.read():
+                print("commit check: on")
+                return
+    if shared or os.path.lexists(f):
+        print(f"commit check: NOT on, this repo has its own hooks. Add this line to its pre-commit hook: {line} || exit 1")
+        return
+    os.makedirs(os.path.dirname(f), exist_ok=True)
+    with open(f, "w") as h:
+        h.write("#!/bin/sh\n# gwstack: stops a commit that holds a key, a password or a .env file\n"
+                f"if [ -f {shlex.quote(os.path.abspath(__file__))} ]; then\n  {line}\n"
+                'else\n  echo "gwstack is gone: this commit was not checked for keys" >&2\nfi\n')
+    os.chmod(f, 0o755)
+    print("commit check: on (new git pre-commit hook)")
+
+
+def staged_change():
+    """The same as current_change, for what `git commit` is about to save."""
+    names = set(git("diff", "--cached", "--name-only", "--diff-filter=d", "-z").split("\0"))
+    return names - {""}, list(diff_lines(git("diff", "--cached", *GIT_PATCH))), []
+
+
+def cmd_secrets(staged=False):
+    names, lines, skipped = staged_change() if staged else current_change()
     where = [(n, l, s, t, "") for n, l, s, t in lines]
-    files = [(n, "") for n in names if os.path.exists(n)]
-    if sh("git", "rev-parse", "--verify", "-q", "HEAD"):
+    files = [(n, "") for n in names if staged or os.path.exists(n)]
+    if not staged and sh("git", "rev-parse", "--verify", "-q", "HEAD"):
         # a key in an unpushed commit leaks on push, even if a later commit removed it
         unpushed = ["HEAD", "--not", "--remotes"]
         where += [(n, l, s, t, " (unpushed commit)")
@@ -592,7 +714,13 @@ def main(a):
         elif c == "rules":
             cmd_rules(rest)
         elif c == "secrets":
-            cmd_secrets()
+            cmd_secrets("--staged" in rest)
+        elif c == "hook":
+            cmd_hook()
+        elif c == "handoff":
+            cmd_handoff()
+        elif c == "setup":
+            cmd_setup()
         else:
             sys.exit(f"unknown command {c!r}\n{__doc__}")
     except IndexError:
