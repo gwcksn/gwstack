@@ -24,7 +24,24 @@ Follow-ups on the open id skip this check.
 ## Profile
 Run `gp profile` once per chat.
 - `personal`: there is no task system. Never look up, create or update a task anywhere.
-- `work`: if the user gives a task id and a task-management skill is available, read that task (title, description, acceptance) before planning. Don't create tasks unless asked. Step 7 offers to set it done (see ship.md).
+- `work`: if the user gives a task id and a task-management skill is available, read that task (title, description, acceptance) before planning. Don't create tasks unless asked. Keep its status and progress current (next section). Step 7 offers to set it done (see ship.md).
+
+## Task progress
+Only in `work`, and only when the id is a real task in the task system. Update it with the task-management skill, without asking, at these points:
+
+| When | Status | Progress |
+|---|---|---|
+| Plan approved, before the first edit (a tweak: before its edit) | In Progress | 10 |
+| Each line under the plan's Changes finished | In Progress | 10 to 70, by share of lines finished (2 of 4 = 40) |
+| Built, checks pass | In Progress | 70 |
+| Each scenario passed | In Progress | 70 to 90, by share of scenarios passed |
+| Eye test report sent | In Progress | 90 |
+| Done, after the user's yes (ship.md) | Completed | 100 |
+
+- Read the task's current status and progress first. Never lower the number, and never reopen a completed task without asking.
+- Send only the status and the progress, nothing else. Look up the status id for that project; don't guess it.
+- Update when the step really finishes, not in one batch at the end. Several lines finished together need one update.
+- No message to the user for each update. If one fails, say so in one line and go on; the work does not wait for it.
 
 ## Ponytail
 After the Start check, and before reading code, planning, building or fixing, load the `ponytail:ponytail` skill with the Skill tool, once per chat. This covers tweaks, features and `test <id>`. It decides how much code to write; this file decides the steps. Where they differ, this file wins: fixed replies such as "Built. Testing now." stay exactly as written, with Ponytail's skipped or risk note (if any) on the line before. If the skill is not installed, say so in one line and go on.
@@ -64,7 +81,7 @@ Claude Code's own plan-mode file is the approval copy: full context and reasonin
      Context and reasoning may go above them; they stay in the plan-mode file only.
    - Do not ask "Approve?" in text: the plan-mode prompt is the approval. Reject, or feedback on the prompt, is not approval. On feedback, update the plan and call ExitPlanMode again with the whole plan, changed lines marked.
    - After approval, run `gp new <id>`. If it prints MISSING, fill that section with `gp note`. Then go to step 3. No long spec; if the repo uses OpenSpec, use it only when the user asks.
-3. **Build.** If the plan's Security section names topics, run `gp rules` for them first. The smallest complete change, in the project's existing style. Touch only what the task needs. Run typecheck, lint or build, showing only failures. Then run `gp files <id>`, `gp status <id> built`, `gp risky` and `gp ctx --after-build`.
+3. **Build.** First set the task to In Progress, 10% (see Task progress), then raise the number as each change is finished. If the plan's Security section names topics, run `gp rules` for them first. The smallest complete change, in the project's existing style. Touch only what the task needs. Run typecheck, lint or build, showing only failures. Then run `gp files <id>`, `gp status <id> built`, `gp risky` and `gp ctx --after-build`.
    - `risky: self-check` or `review`: run `gp rules` for the topics it named that are not loaded yet, check your own diff against them and fix what breaks a rule. A match can be harmless; then move on without comment. If a real one is missing from the plan's Security section, add it and an abuse case with `gp note`.
    - `risky: review`, after the self-check: say "Built. This touches <the serious topics and files it named>. Want one fresh review of the diff first?" and wait. Only after their yes, start one general-purpose subagent with the plan file path, `git diff` plus the new untracked files, and the `gp rules` command for those topics. Ask for real bugs and security holes only: each hole needs who the attacker is, the input they send, the path through the code to the damage, and the smallest fix; no path, no finding. Report its findings in a short table and fix only what they agree to. After the review, or their no, go on below.
    - `test-here` (150k or less): say "Built. Testing now." and go straight to step 4 in this chat, following [test.md](test.md). The user types nothing.
