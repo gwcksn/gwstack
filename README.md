@@ -21,7 +21,7 @@ Then use `/gwstack <ask>` in Claude Code, or just describe a coding task. Needs 
 | Command | What it does |
 |---|---|
 | `/gwstack <ask or id>` | Checks the chat size, picks the size (tweak or feature) by itself, starts at step 1 |
-| `/gwstack test <id>` | Steps 4 to 6 from the plan file (only needed when a build ends over 150k) |
+| `/gwstack test <id>` | Steps 4 to 6 from the plan file (only needed to pick the work up in a new chat) |
 | `/gwstack done <id>` | Step 7: mark done, commit, push, summary |
 
 ## Files
@@ -37,7 +37,7 @@ Then use `/gwstack <ask>` in Claude Code, or just describe a coding task. Needs 
 ## How it works
 
 - **One task per chat.** A new task in a chat that is already big (over 100k tokens, or that already approved a plan) asks you to `/clear` first.
-- **Testing starts by itself.** After a build, if the chat is at 150k tokens or less, testing begins in the same chat. Above that, you're asked to `/clear` and run `/gwstack test <id>`, because a fresh chat makes each test step much cheaper. (Claude can't run `/clear` itself.)
+- **Testing starts by itself.** After a build, if the chat is at 150k tokens or less, testing begins in the same chat. Above that, one subagent runs the scenarios in its own small chat and returns a table with proof; it only tests. Fixes and your eye test stay in the main chat. If scenarios still fail after two rounds of fixing, you're asked to `/clear` and run `/gwstack test <id>`.
 - **Planning runs in Claude Code's plan mode.** The plan comes up as the native approve / reject prompt. Nothing is built until you approve.
 - **Plan file.** After approval, `gwstack_plan.py new` copies only Goal, Working means, Scenarios, Security and Changes from the plan-mode plan into `~/.claude/gwstack/plans/<repo>-<key>/<id>.md`. That file carries status, changed files and the latest test results across `/clear`. It is kept outside the repo. The key comes from the project's path, so git worktrees share their plans and two projects with the same folder name don't. If you move a project, rename its plan folder to the one `gwstack_plan.py path x` prints. Plans from before this change stay in `plans/<repo>/` and still open.
 - **After a compact.** A `SessionStart` hook runs only after a compact. It gives Claude a short note from the plan file: goal, status, latest notes and next step. It prints nothing if this chat has no open plan. `install.sh` adds it to Claude Code's `settings.json` and leaves everything else there as it is. To add only the hook, run `python3 ~/.claude/skills/gwstack/scripts/gwstack_plan.py setup`. If you use more than one Claude config dir, run it once in each, with `CLAUDE_CONFIG_DIR` set. It lives in the settings because a `SessionStart` hook kept in the skill's own file did not run after a compact when tried on Claude Code 2.1.356.

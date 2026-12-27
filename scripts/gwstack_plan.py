@@ -19,7 +19,7 @@ Older plans in plans/<repo>/ still open from there. Run from inside the project.
   list                     ids and status for this repo
   check <id>               line count; warns over 60
   ctx                      before a new task: clear-first over 100k or after a plan here
-  ctx --after-build        after a build: test-here up to 150k, else clear-first
+  ctx --after-build        after a build: test-here up to 150k, else test-subagent
   risky                    security topics the current diff touches, and whether to
                            offer a review (serious) or self-check (minor)
   rules [topic ...]        print those topics from security.md (no topic: list them)
@@ -409,7 +409,7 @@ def cmd_ctx(after_build=False):
         if d.get("isCompactSummary"):
             tasks += 1
     if after_build:
-        verdict = "clear-first" if tokens > CTX_AFTER_BUILD else "test-here"
+        verdict = "test-subagent" if tokens > CTX_AFTER_BUILD else "test-here"
         print(f"ctx: {tokens // 1000}k tokens (limit {CTX_AFTER_BUILD // 1000}k after a build) -> {verdict}")
     else:
         verdict = "clear-first" if tokens > CTX_LIMIT or tasks >= 1 else "ok"

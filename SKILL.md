@@ -64,7 +64,7 @@ Claude Code's own plan-mode file is the approval copy: full context and reasonin
    - `risky: self-check` or `review`: run `gp rules` for the topics it named that are not loaded yet, check your own diff against them and fix what breaks a rule. A match can be harmless; then move on without comment. If a real one is missing from the plan's Security section, add it and an abuse case with `gp note`.
    - `risky: review`, after the self-check: say "Built. This touches <the serious topics and files it named>. Want one fresh review of the diff first?" and wait. Only after their yes, start one general-purpose subagent with the plan file path, `git diff` plus the new untracked files, and the `gp rules` command for those topics. Ask for real bugs and security holes only: each hole needs who the attacker is, the input they send, the path through the code to the damage, and the smallest fix; no path, no finding. Report its findings in a short table and fix only what they agree to. After the review, or their no, go on below.
    - `test-here` (150k or less): say "Built. Testing now." and go straight to step 4 in this chat, following [test.md](test.md). The user types nothing.
-   - `clear-first` (over 150k): Feature size ends with exactly: "Built. Run `/clear`, then `/gwstack test <id>`."
+   - `test-subagent` (over 150k): say "Built. Testing in a subagent now." and follow "Testing in a subagent" in [test.md](test.md). The user types nothing. Only if a subagent can't be started, end with: "Built. Run `/clear`, then `/gwstack test <id>`."
 4. **Test**, 5. **Fix**, 6. **Eye test** (the user decides): see [test.md](test.md).
 7. **Done** (the user decides): see [ship.md](ship.md).
 
@@ -83,5 +83,5 @@ Every step rereads the whole chat, so keep it small:
 - Show only the end and the failures of long command output (`| tail -40`, quiet flags).
 - Cheapest check first: command or API call, then page text, console and network, then a screenshot only when looks matter.
 - Read the parts of a file you need, not whole large files.
-- No subagents unless the user asks. The only one you may offer is the risky-change review in step 3.
+- No subagents unless the user asks, with two exceptions: the test subagent when step 3 says `test-subagent` (start it without asking), and the risky-change review in step 3 (offer it, wait for their yes).
 - No long recaps. A table or a one-line status is enough.

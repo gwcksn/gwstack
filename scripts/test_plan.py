@@ -127,6 +127,12 @@ with tempfile.TemporaryDirectory() as TMP:
     run(a, "status", "dark", "done", chat="c1")
     assert not os.path.exists(os.path.join(HOME, "chats", "c1"))
 
+    # ctx after a build: the same chat up to 150k tokens, a subagent above it
+    for tokens, want in ((150_000, "test-here"), (150_001, "test-subagent")):
+        write(HOME, "projects/p/big.jsonl", json.dumps(
+            {"type": "assistant", "message": {"usage": {"cache_read_input_tokens": tokens}, "content": []}}))
+        assert f"-> {want}\n" in run(a, "ctx", "--after-build", chat="big")
+
     # setup: adds the hook once, keeps the other settings, never rewrites a file it can't read
     settings = write(HOME, "settings.json", '{"model": "é", "hooks": {"SessionStart": [{"hooks": []}], "Stop": []}}')
     assert "added" in run(a, "setup") and "already on" in run(a, "setup")

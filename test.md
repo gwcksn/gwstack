@@ -2,7 +2,7 @@
 
 `gp` means `python3 ~/.claude/skills/gwstack/scripts/gwstack_plan.py`, run from inside the project.
 
-This runs either right after the build in the same chat (step 3 said `test-here`) or in a fresh chat from `/gwstack test <id>`. Either way, start with `gp show <id>` and `gp status <id> testing`. If there is no plan file, rebuild a short one: `gp new <id>` (it reads the newest plan-mode file, if any), then fill the gaps from the task and `git diff` with `gp note`. Say so in one line.
+This runs right after the build in the same chat (step 3 said `test-here`), through a subagent (`test-subagent`, see below), or in a fresh chat from `/gwstack test <id>`. Either way, start with `gp show <id>` and `gp status <id> testing`. If there is no plan file, rebuild a short one: `gp new <id>` (it reads the newest plan-mode file, if any), then fill the gaps from the task and `git diff` with `gp note`. Say so in one line.
 
 Before testing or fixing, load the `ponytail:ponytail` skill if this chat has not loaded it yet (see SKILL.md).
 
@@ -21,6 +21,19 @@ Run them cheapest first:
 - **Automated tests**: run the existing ones for the area you touched. Add a test only where the project already has tests for that area.
 
 Abuse cases are really run, not reasoned about, and only against a local or dev copy with test data. Never production. If there is no such copy, list the case under "Not tested". It passes when the attempt is refused and nothing changed or leaked: check the data, not only the status code.
+
+## Testing in a subagent
+Only when step 3 said `test-subagent`. It keeps the many test steps out of this big chat. It does step 4 and nothing else; fixing, the eye test and every `gp` write stay here.
+
+1. Add missing scenarios to the plan file first. Then start one general-purpose subagent and tell it:
+   - The project folder, the plan file (`gp path <id>`), and to read section 4 of `~/.claude/skills/gwstack/test.md`. It must not load the `gwstack` skill or start a flow of its own, even if a CLAUDE.md says so.
+   - What it can't find by itself: how to start the app or its address, and where the test account is kept. Never a password or key in the prompt.
+   - Only test. No edits to project files, no commits, no deploy, no subagents. Local or dev copy and test data only, never production. In Chrome, its own new tab, left open.
+   - Return only the table `| # | Scenario | Result | Proof |`, with the actual output or what was on screen as proof, then "Not tested:" with the reason, and "Open at: <url>". For a failure, also the steps to repeat it. If a login or test data is missing, say so there instead of guessing.
+2. Wait for its report. Don't edit the code while it tests, and never guess its result. A row without real proof counts as not tested.
+3. Save the table with `gp result <id>`, fix failures here (step 5), then have only the failed scenarios, and what the fix could break, tested again: by the same subagent if it can still be messaged, otherwise a new one with the same instructions.
+4. If scenarios still fail after two rounds of fixing, stop and say what is left, then suggest `/clear` and `/gwstack test <id>`: this chat is too big for a long round of fixes. The stop rule for the same bug still applies.
+5. When they pass, send the eye test report (step 6) from here.
 
 ## 5. Fix
 Fix the cause, not the symptom. Rerun only the scenarios that failed, plus anything the fix could break. The stop rule in SKILL.md applies: the same bug failing twice means stop and report.
