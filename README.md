@@ -26,11 +26,11 @@ Then use `/gwstack <ask>` in Claude Code, or just describe a coding task. Needs 
 
 ## Files
 
-- `SKILL.md`: start check, profile, size, plan file, steps 1 to 3, stop rules
+- `SKILL.md`: start check, size, plan file, steps 1 to 3, stop rules
 - `test.md`: scenarios, fix, eye test
 - `ship.md`: done and ship
 - `security.md`: short security rules by topic; only the matching topics are read
-- `scripts/gwstack_plan.py`: plan files and checks (`new`, `status`, `note`, `files`, `result`, `list`, `ctx`, `ctx --after-build`, `profile`, `risky`, `rules`, `secrets`, `hook`, `handoff`, `setup`)
+- `scripts/gwstack_plan.py`: plan files and checks (`new`, `status`, `note`, `files`, `result`, `list`, `ctx`, `ctx --after-build`, `risky`, `rules`, `secrets`, `hook`, `handoff`, `setup`)
 - `scripts/test_security.py`: self-check for the security commands
 - `scripts/test_plan.py`: self-check for the plan file, the commit check and the handoff note
 
@@ -45,4 +45,4 @@ Then use `/gwstack <ask>` in Claude Code, or just describe a coding task. Needs 
 - **Security.** The plan names who can reach the change, what input isn't trusted and what could be stolen or broken. The agent then reads only the matching rules, and testing runs at least one abuse case against a local or dev copy.
 - **Risky changes.** After building, `risky` names the security topics the diff touches. Serious ones (login, database permissions or deletes, payments, secrets, uploads, running commands or built SQL) offer you one fresh review. Smaller ones are self-checked, with no extra agent.
 - **Secrets.** Before a commit, `secrets` looks for keys, passwords and `.env` files in the changes and in unpushed commits, and stops the commit if it finds any. `new` also adds a git pre-commit hook to the project, so every commit there is checked, also the ones you make by hand. If the project has its own hooks, it leaves them alone and prints the line to add. To turn it off, delete `.git/hooks/pre-commit`. It is pattern matching: it lowers the risk, it doesn't replace a security audit.
-- **Work profile (optional).** List path prefixes (a Claude config dir or repo folders) in `~/.config/gwstack/work-dirs`, one per line. There, gwstack reads the task from your task-management skill, sets it to In Progress when the build starts, raises its progress number as the work goes on, and offers to set it done. Everywhere else, no task system is touched.
+- **No task system.** The task id is only a label. gwstack is for personal projects and general coding, and never touches a task tracker.

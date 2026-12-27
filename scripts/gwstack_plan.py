@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""gwstack helper: plan files, chat size, profile and risky-diff checks.
+"""gwstack helper: plan files, chat size and risky-diff checks.
 
 Plan files live outside the repo: ~/.claude/gwstack/plans/<repo>-<key>/<id>.md
 (override the root with GWSTACK_HOME). The key comes from the main checkout's path, so
@@ -20,7 +20,6 @@ Older plans in plans/<repo>/ still open from there. Run from inside the project.
   check <id>               line count; warns over 60
   ctx                      before a new task: clear-first over 100k or after a plan here
   ctx --after-build        after a build: test-here up to 150k, else clear-first
-  profile                  work or personal (work turns on the task system)
   risky                    security topics the current diff touches, and whether to
                            offer a review (serious) or self-check (minor)
   rules [topic ...]        print those topics from security.md (no topic: list them)
@@ -418,18 +417,6 @@ def cmd_ctx(after_build=False):
     print(f"session: {os.path.basename(f)[:-6]}")
 
 
-def cmd_profile():
-    lst = os.path.expanduser("~/.config/gwstack/work-dirs")
-    here = [os.path.realpath(config_dir()), os.path.realpath(repo_root())]
-    if os.path.exists(lst):
-        for line in open(lst):
-            pre = os.path.expanduser(line.strip())
-            if pre and not pre.startswith("#") and any(h.startswith(os.path.realpath(pre)) for h in here):
-                print("work")
-                return
-    print("personal")
-
-
 # ---------- security: what the diff touches, the rules for it, leaked secrets ----------
 
 SECURITY_MD = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "security.md")
@@ -707,8 +694,6 @@ def main(a):
             cmd_check(rest[0])
         elif c == "ctx":
             cmd_ctx("--after-build" in rest)
-        elif c == "profile":
-            cmd_profile()
         elif c == "risky":
             cmd_risky()
         elif c == "rules":
