@@ -19,7 +19,7 @@ The commit and push is part of the request. Do not ask again. Never force push.
 
 | File | Purpose |
 |---|---|
-| `SKILL.md` | Entry point: start check, size, plan file, steps 1 to 3, stop rules. |
+| `SKILL.md` | Entry point: start check, size, brainstorm, plan file, steps 1 to 3, stop rules. |
 | `test.md` | Steps 4 to 6: scenarios, fix, eye test |
 | `ship.md` | Step 7: done, commit, push |
 | `security.md` | Security rules by topic, printed by `gp rules`; topic names must match the script. At most 80 lines |

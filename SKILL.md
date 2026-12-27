@@ -1,6 +1,6 @@
 ---
 name: gwstack
-description: A development flow for coding work in personal projects and general coding tasks (task, plan, build, test, eye test, done). Use when the user gives a task id or name, says "we are working on …", asks for a feature or bug fix in a code project, or types /gwstack. If another flow is set up for the project's folder (for example a work one), use that one instead. Not for non-coding workflows.
+description: A development flow for coding work in personal projects and general coding tasks (task, brainstorm, plan, build, test, eye test, done). Use when the user gives a task id or name, says "we are working on …", asks for a feature or bug fix in a code project, or types /gwstack. If another flow is set up for the project's folder (for example a work one), use that one instead. Not for non-coding workflows.
 argument-hint: "<task-id or ask> | test <task-id> | done <task-id>"
 ---
 
@@ -34,7 +34,15 @@ If the user gives an id or number, use it as the label as-is. Otherwise make a s
 ## Size: you decide, the user never has to say
 - **Tweak**: a follow-up or small fix where the user's message already says exactly what to change (text, spacing, one obvious bug, a style fix), about one file, with no choice to make. Their message is the approval: no plan mode. If there is one choice, ask it in one line with your recommendation. Build, run one check plus one wrong-input case, then the user looks. Log it with `gp note <id> "<what changed>"` (make the id and `gp new <id>` first if none is open). No `/clear`.
 - **Feature**: new behaviour, database or API change, several files, or any real choice. All 7 steps.
-A tweak that grows (a second file with logic, data, an API, a choice), or that changes login, permissions or secrets, becomes a Feature: stop and plan. After any other tweak run `gp risky` and handle its answer as in step 3. If unsure, say in one line which size you picked and carry on.
+A tweak that grows (a second file with logic, data, an API, a choice), or that changes login, permissions or secrets, becomes a Feature: stop, brainstorm if it is now a new idea, then plan. After any other tweak run `gp risky` and handle its answer as in step 3. If unsure, say in one line which size you picked and carry on.
+
+## Brainstorm
+For a Feature that is a new idea, before any plan. The user types what they want in their own words; you help turn it into a clear idea. No plan mode, no plan file and no edits yet. Skip it for tweaks, bug fixes and follow-ups on the open id.
+
+1. **Ask.** Say in one line what you understood, then ask what is still open: who it is for, what problem it solves, what must be in, what stays out, how they will know it works. At most 4 questions a round, each with your recommended answer. Skip what the ask already answers; if nothing is open, go straight to 3. Look at the code only to ask a better question or to see if the project already has it.
+2. **Think along.** If there is a simpler way, a gap or a conflict with what exists, say so. When there is a real choice, give 2 or 3 options with your pick. Repeat rounds until nothing important is open.
+3. **Confirm the idea.** Show it short: Problem, Idea, In, Out, Working means. Ask if they agree. Changes from them: update it and ask again. Only a clear yes counts; answering your questions is not a yes.
+4. **After the yes**, go to step 2 (Plan). Keep asking there when something new comes up.
 
 ## Plan file
 `gp path <id>` gives `~/.claude/gwstack/plans/<repo>-<key>/<id>.md`, outside the repo, never committed. It is the working state that survives `/clear`: Status, Goal, Working means, Scenarios, Security, Changes, Decisions and follow-ups, Files changed, Test results. Only `gp` writes it: `new`, `status`, `note`, `files`, `result`. `gp` warns when the file is over 60 lines; then shorten old notes.
@@ -44,11 +52,11 @@ A tweak that grows (a second file with logic, data, an API, a choice), or that c
 Claude Code's own plan-mode file is the approval copy: full context and reasoning, overwritten by the next plan in the same chat, not found again after `/clear`. Never copy it whole: `gp new` keeps only the five sections the next chat needs.
 
 ## Steps
-1. **Task id.** Settle the id (above). A small follow-up goes under the open id, not a new one.
+1. **Task id.** Settle the id (above). A small follow-up goes under the open id, not a new one. A new feature idea is brainstormed until the user agrees with it (see Brainstorm).
 2. **Plan** (the user approves, in Claude Code plan mode). Nothing is built until the user approves.
-   - Call EnterPlanMode first. Everything in this step, including reading code and asking questions, happens inside plan mode, which is read-only.
+   - Call EnterPlanMode first. Start only after the idea is agreed, if it was brainstormed. Everything in this step, including reading code and asking questions, happens inside plan mode, which is read-only.
    - Read only the code the task touches. Ask first: is it needed, does the project already have it, does the platform already do it?
-   - If something is unclear, ask all questions in one round, each with your recommended answer. Wait for the answers before writing the plan.
+   - If something is unclear, ask, each question with your recommended answer. This also holds after a brainstorm: ask about what the code shows, but not again what is already agreed. Put the open questions together in one round; ask another round only if the answers raise something new. Wait for the answers before writing the plan. If the code shows the agreed idea does not work, say so and agree on the change first.
    - Submit the plan with ExitPlanMode, so the user gets the native approve / reject prompt. Use these headings exactly, so `gp new` can pick them up:
      - `## Goal`: one line.
      - `## Changes`: files to touch, one line each.
@@ -68,7 +76,7 @@ Claude Code's own plan-mode file is the approval copy: full context and reasonin
 4. **Test**, 5. **Fix**, 6. **Eye test** (the user decides): see [test.md](test.md).
 7. **Done** (the user decides): see [ship.md](ship.md).
 
-Loops: 2 repeats until the user approves (nothing is built before that); 4 and 5 repeat until scenarios pass; 6 goes back to 5 while the user still sees problems.
+Loops: the brainstorm repeats until the user agrees with the idea; 2 repeats until the user approves (nothing is built before that); 4 and 5 repeat until scenarios pass; 6 goes back to 5 while the user still sees problems.
 
 ## Stop rules
 - The same bug fails twice after a fix: stop. Tell them what you know, what you tried and your best guess. No third attempt without their input.
