@@ -40,7 +40,7 @@ Small is the default: do it now. Only a big task gets the full steps. Judge the 
   - login, permissions, payments or secrets change
   - it is hard to undo, or can break parts the user did not mention
   - it needs several connected changes that must fit together, or there are two or more real choices
-- **Tweak** (small): everything else. Several files are fine when it is the same simple change or follows a pattern the project already has. Their message is the approval: no plan mode, no brainstorm, no grilling, no "shall I?". Start in the same reply. For one real choice, ask it in one line with your recommendation; for a detail that is easy to change later, pick it yourself and say so at the end. Build, run one check plus one wrong-input case, then the user looks. Log it with `gp note <id> "<what changed>"` (make the id and `gp new <id>` first if none is open). No `/clear`.
+- **Tweak** (small): everything else. Several files are fine when it is the same simple change or follows a pattern the project already has. Their message is the approval: no plan mode, no brainstorm, no grilling, no "shall I?". Start in the same reply. For one real choice, ask it with the question picker, your recommendation first; for a detail that is easy to change later, pick it yourself and say so at the end. Build, run one check plus one wrong-input case, then the user looks. Log it with `gp note <id> "<what changed>"` (make the id and `gp new <id>` first if none is open). No `/clear`.
 
 In doubt between the two, and nothing in the Feature list is clearly true: Tweak. The user can overrule: "just do it" skips the plan and the questions, "plan it" gives the full steps. "Just do it" never skips the "Always ask first" list in Stop rules, `gp risky` or the checks.
 
