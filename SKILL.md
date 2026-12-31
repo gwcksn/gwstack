@@ -39,8 +39,8 @@ A tweak that grows (a second file with logic, data, an API, a choice), or that c
 ## Brainstorm
 For a Feature that is a new idea, before any plan. The user types what they want in their own words; you help turn it into a clear idea. No plan mode, no plan file and no edits yet. Skip it for tweaks, bug fixes and follow-ups on the open id.
 
-1. **Ask.** Say in one line what you understood, then ask what is still open: who it is for, what problem it solves, what must be in, what stays out, how they will know it works. At most 4 questions a round, each with your recommended answer. Skip what the ask already answers; if nothing is open, go straight to 3. Look at the code only to ask a better question or to see if the project already has it.
-2. **Think along.** If there is a simpler way, a gap or a conflict with what exists, say so. When there is a real choice, give 2 or 3 options with your pick. Repeat rounds until nothing important is open.
+1. **Grill.** Read [grill.md](grill.md) once per chat and follow it. Say in one line what you understood, then ask in rounds until no decision is open: who it is for, what problem it solves, what must be in, what stays out, how they will know it works, and everything that hangs off those answers. Skip what the ask already answers; if nothing is open, go straight to 3. Look up facts in the code yourself, also whether the project already has it.
+2. **Think along.** If there is a simpler way, a gap or a conflict with what exists, say so. When there is a real choice, give 2 or 3 options with your pick. This belongs in the rounds, as a question with your recommendation.
 3. **Confirm the idea.** Show it short: Problem, Idea, In, Out, Working means. Ask if they agree. Changes from them: update it and ask again. Only a clear yes counts; answering your questions is not a yes.
 4. **After the yes**, go to step 2 (Plan). Keep asking there when something new comes up.
 
@@ -56,7 +56,7 @@ Claude Code's own plan-mode file is the approval copy: full context and reasonin
 2. **Plan** (the user approves, in Claude Code plan mode). Nothing is built until the user approves.
    - Call EnterPlanMode first. Start only after the idea is agreed, if it was brainstormed. Everything in this step, including reading code and asking questions, happens inside plan mode, which is read-only.
    - Read only the code the task touches. Ask first: is it needed, does the project already have it, does the platform already do it?
-   - If something is unclear, ask, each question with your recommended answer. This also holds after a brainstorm: ask about what the code shows, but not again what is already agreed. Put the open questions together in one round; ask another round only if the answers raise something new. Wait for the answers before writing the plan. If the code shows the agreed idea does not work, say so and agree on the change first.
+   - Grill before writing the plan: follow [grill.md](grill.md) (read it if it is not loaded yet) for every decision the code or the ask leaves open, bug fixes included. After a brainstorm, ask only what the code newly shows, not again what is already agreed. Write the plan only when no question is open; if nothing was open, go straight to the plan. If the code shows the agreed idea does not work, say so and agree on the change first.
    - Submit the plan with ExitPlanMode, so the user gets the native approve / reject prompt. Use these headings exactly, so `gp new` can pick them up:
      - `## Goal`: one line.
      - `## Changes`: files to touch, one line each.

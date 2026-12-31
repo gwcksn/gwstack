@@ -27,6 +27,7 @@ Then use `/gwstack <ask>` in Claude Code, or just describe a coding task. Needs 
 ## Files
 
 - `SKILL.md`: start check, size, brainstorm, plan file, steps 1 to 3, stop rules
+- `grill.md`: how questions are asked, in the brainstorm and before the plan
 - `test.md`: scenarios, fix, eye test
 - `ship.md`: done and ship
 - `security.md`: short security rules by topic; only the matching topics are read
@@ -38,7 +39,8 @@ Then use `/gwstack <ask>` in Claude Code, or just describe a coding task. Needs 
 
 - **One task per chat.** A new task in a chat that is already big (over 100k tokens, or that already approved a plan) asks you to `/clear` first.
 - **Testing starts by itself.** After a build, if the chat is at 150k tokens or less, testing begins in the same chat. Above that, one subagent runs the scenarios in its own small chat and returns a table with proof; it only tests. Fixes and your eye test stay in the main chat. If scenarios still fail after two rounds of fixing, you're asked to `/clear` and run `/gwstack test <id>`.
-- **New ideas are talked through first.** You type what you want, the agent asks questions with a recommended answer each, then shows a short summary of the idea. Planning starts only after you agree. Tweaks, bug fixes and follow-ups skip this.
+- **New ideas are talked through first.** You type what you want, the agent grills you in rounds (see below), then shows a short summary of the idea. Planning starts only after you agree. Tweaks, bug fixes and follow-ups skip this.
+- **Grilling.** Before a plan, the agent asks every decision that is open, in numbered rounds with a recommended answer each, so you can reply "1 yes, 2 b" or "yes to all". Later rounds build on your answers. It looks up facts in the code itself and only asks you for decisions. Say "wrap up" to stop; what is left becomes a listed assumption. Based on `grilling` from [mattpocock/skills](https://github.com/mattpocock/skills) (MIT).
 - **Planning runs in Claude Code's plan mode.** The plan comes up as the native approve / reject prompt. Nothing is built until you approve.
 - **Plan file.** After approval, `gwstack_plan.py new` copies only Goal, Working means, Scenarios, Security and Changes from the plan-mode plan into `~/.claude/gwstack/plans/<repo>-<key>/<id>.md`. That file carries status, changed files and the latest test results across `/clear`. It is kept outside the repo. The key comes from the project's path, so git worktrees share their plans and two projects with the same folder name don't. If you move a project, rename its plan folder to the one `gwstack_plan.py path x` prints. Plans from before this change stay in `plans/<repo>/` and still open.
 - **After a compact.** A `SessionStart` hook runs only after a compact. It gives Claude a short note from the plan file: goal, status, latest notes and next step. It prints nothing if this chat has no open plan. `install.sh` adds it to Claude Code's `settings.json` and leaves everything else there as it is. To add only the hook, run `python3 ~/.claude/skills/gwstack/scripts/gwstack_plan.py setup`. If you use more than one Claude config dir, run it once in each, with `CLAUDE_CONFIG_DIR` set. It lives in the settings because a `SessionStart` hook kept in the skill's own file did not run after a compact when tried on Claude Code 2.1.356.

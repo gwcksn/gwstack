@@ -7,7 +7,7 @@ for it. Remote: `https://github.com/gwcksn/gwstack` (public), branch `main`.
 
 When the user asks for any enhancement, change or fix to gwstack:
 
-1. Edit the files here (`SKILL.md`, `test.md`, `ship.md`, `security.md`, `README.md`, `scripts/`).
+1. Edit the files here (`SKILL.md`, `grill.md`, `test.md`, `ship.md`, `security.md`, `README.md`, `scripts/`).
 2. Check the script still runs: `python3 -m py_compile scripts/gwstack_plan.py`.
 3. Commit with a short message in the style of `git log --oneline`.
 4. Run `python3 scripts/test_security.py` if the checks or `security.md` changed, and `python3 scripts/test_plan.py` if anything else in the script did, then push to `origin main`.
@@ -20,6 +20,7 @@ The commit and push is part of the request. Do not ask again. Never force push.
 | File | Purpose |
 |---|---|
 | `SKILL.md` | Entry point: start check, size, brainstorm, plan file, steps 1 to 3, stop rules. |
+| `grill.md` | How to ask the user questions, used by the brainstorm and step 2 |
 | `test.md` | Steps 4 to 6: scenarios, fix, eye test |
 | `ship.md` | Step 7: done, commit, push |
 | `security.md` | Security rules by topic, printed by `gp rules`; topic names must match the script. At most 80 lines |
