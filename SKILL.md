@@ -32,9 +32,19 @@ There is no task system: never look up, create or update a task anywhere. The id
 If the user gives an id or number, use it as the label as-is. Otherwise make a short kebab-case id from the ask (for example `add-dark-mode`) and tell them it in one line. Use it everywhere a task id goes: plan file, `/gwstack test add-dark-mode`, `/gwstack done add-dark-mode`.
 
 ## Size: you decide, the user never has to say
-- **Tweak**: a follow-up or small fix where the user's message already says exactly what to change (text, spacing, one obvious bug, a style fix), about one file, with no choice to make. Their message is the approval: no plan mode. If there is one choice, ask it in one line with your recommendation. Build, run one check plus one wrong-input case, then the user looks. Log it with `gp note <id> "<what changed>"` (make the id and `gp new <id>` first if none is open). No `/clear`.
-- **Feature**: new behaviour, database or API change, several files, or any real choice. All 7 steps.
-A tweak that grows (a second file with logic, data, an API, a choice), or that changes login, permissions or secrets, becomes a Feature: stop, brainstorm if it is now a new idea, then plan. After any other tweak run `gp risky` and handle its answer as in step 3. If unsure, say in one line which size you picked and carry on.
+Small is the default: do it now. Only a big task gets the full steps. Judge the work, not how long the message is. If the ask alone doesn't show it, look at the code it touches first (read-only, no plan mode), then pick. For a bug, find the cause first: a small fix is a Tweak, even when the search was long.
+
+- **Feature** (big): all 7 steps, when at least one is true:
+  - a new screen, flow or feature with decisions only the user can make
+  - the database structure, stored data, or an API that others use changes
+  - login, permissions, payments or secrets change
+  - it is hard to undo, or can break parts the user did not mention
+  - it needs several connected changes that must fit together, or there are two or more real choices
+- **Tweak** (small): everything else. Several files are fine when it is the same simple change or follows a pattern the project already has. Their message is the approval: no plan mode, no brainstorm, no grilling, no "shall I?". Start in the same reply. For one real choice, ask it in one line with your recommendation; for a detail that is easy to change later, pick it yourself and say so at the end. Build, run one check plus one wrong-input case, then the user looks. Log it with `gp note <id> "<what changed>"` (make the id and `gp new <id>` first if none is open). No `/clear`.
+
+In doubt between the two, and nothing in the Feature list is clearly true: Tweak. The user can overrule: "just do it" skips the plan and the questions, "plan it" gives the full steps. "Just do it" never skips the "Always ask first" list in Stop rules, `gp risky` or the checks.
+
+A tweak that turns out to match the Feature list while you work becomes a Feature, unless the user said "just do it": stop, say why in one line, brainstorm if it is now a new idea, then plan. After any other tweak run `gp risky` and handle its answer as in step 3.
 
 ## Brainstorm
 For a Feature that is a new idea, before any plan. The user types what they want in their own words; you help turn it into a clear idea. No plan mode, no plan file and no edits yet. Skip it for tweaks, bug fixes and follow-ups on the open id.
