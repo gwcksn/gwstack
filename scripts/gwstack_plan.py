@@ -18,10 +18,10 @@ Older plans in plans/<repo>/ still open from there. Run from inside the project.
   result <id>              replace "Test results" with stdin (latest round only)
   list                     ids and status for this repo
   check <id>               line count; warns over 60
-  ctx                      before a new task: clear-first over 100k or after a plan here
-  ctx --after-build        after a build: test-here up to 150k, else test-subagent
+  ctx                      before a new task: clear-hint over 100k, else ok
+  ctx --step               before a long step: here up to 150k, else subagent
   risky                    security topics the current diff touches, and whether to
-                           offer a review (serious) or self-check (minor)
+                           review (serious) or self-check (minor)
   rules [topic ...]        print those topics from security.md (no topic: list them)
   secrets                  keys, passwords or .env files in uncommitted changes and
                            unpushed commits; exit 1 if any. Never prints the value
@@ -44,8 +44,8 @@ import subprocess
 import sys
 
 MAX_LINES = 60
-CTX_LIMIT = 100_000          # new task: history is no use, clearing is free
-CTX_AFTER_BUILD = 150_000    # after a build: test in the same chat up to here
+CTX_LIMIT = 100_000          # new task: over this, say that clearing would save tokens
+CTX_STEP = 150_000           # long step: over this, a subagent costs less than this chat
 SECTIONS = ["Goal", "Working means", "Scenarios", "Security", "Changes",
             "Decisions and follow-ups", "Files changed", "Test results"]
 KEEP_FROM_PLAN = ["Goal", "Working means", "Scenarios", "Security", "Changes"]
@@ -378,7 +378,13 @@ def cmd_setup():
     print(f"after-compact hook: added to {f}")
 
 
-def cmd_ctx(after_build=False):
+def ctx_line(tokens, step):
+    limit = CTX_STEP if step else CTX_LIMIT
+    over, under = ("subagent", "here") if step else ("clear-hint", "ok")
+    return f"ctx: {tokens // 1000}k tokens (limit {limit // 1000}k) -> {over if tokens > limit else under}"
+
+
+def cmd_ctx(step=False):
     sid = os.environ.get("CLAUDE_CODE_SESSION_ID", "")
     files = glob.glob(os.path.join(config_dir(), "projects", "*", sid + ".jsonl")) if sid else []
     if not files:  # fall back to the newest chat for this folder or repo
@@ -391,7 +397,7 @@ def cmd_ctx(after_build=False):
         print("ctx: unknown (no transcript found)")
         return
     f = max(files, key=os.path.getmtime)
-    tokens, tasks = 0, 0
+    tokens = 0
     for line in open(f, errors="ignore"):
         try:
             d = json.loads(line)
@@ -403,17 +409,7 @@ def cmd_ctx(after_build=False):
             t = u.get("input_tokens", 0) + u.get("cache_read_input_tokens", 0) + u.get("cache_creation_input_tokens", 0)
             if t:
                 tokens = t
-            for b in m.get("content") or []:
-                if b.get("type") == "tool_use" and b.get("name") == "ExitPlanMode":
-                    tasks += 1
-        if d.get("isCompactSummary"):
-            tasks += 1
-    if after_build:
-        verdict = "test-subagent" if tokens > CTX_AFTER_BUILD else "test-here"
-        print(f"ctx: {tokens // 1000}k tokens (limit {CTX_AFTER_BUILD // 1000}k after a build) -> {verdict}")
-    else:
-        verdict = "clear-first" if tokens > CTX_LIMIT or tasks >= 1 else "ok"
-        print(f"ctx: {tokens // 1000}k tokens, {tasks} plan(s) already approved or compacted here -> {verdict}")
+    print(ctx_line(tokens, step))
     print(f"session: {os.path.basename(f)[:-6]}")
 
 
@@ -424,7 +420,7 @@ EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
 SKIP_RISKY = re.compile(r"((^|/)docs/|\.(md|txt|rst|svg|css|scss|lock|map|png|jpe?g|webp)$|\.min\.\w+$|package-lock\.json$|pnpm-lock\.yaml$)", re.I)
 TEST_FILE = re.compile(r"((^|/)(tests?|__tests__|e2e|fixtures)/|[._](test|spec)\.\w+$|(^|/)test_\w+\.py$)", re.I)
 
-# (topic in security.md, serious?, pattern). Serious: offer a review. Minor: self-check.
+# (topic in security.md, serious?, pattern). Serious prints review, minor prints self-check.
 PATH_RULES = [(t, s, re.compile(p, re.I)) for t, s, p in [
     ("login", True, r"(?<![a-z])(auth\w*|login|logout|signin|signup|passwords?|permissions?|roles?|admin|"
                     r"middleware|(?<!privacy[-_])polic(y|ies))(?![a-z])"),
@@ -693,7 +689,7 @@ def main(a):
         elif c == "check":
             cmd_check(rest[0])
         elif c == "ctx":
-            cmd_ctx("--after-build" in rest)
+            cmd_ctx("--step" in rest)
         elif c == "risky":
             cmd_risky()
         elif c == "rules":

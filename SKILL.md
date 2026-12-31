@@ -17,7 +17,7 @@ The user writes short prompts. This file holds the process, so the user never ha
 
 ## Start: chat size first
 For a new task (not a follow-up on the id already open in this chat), run `gp ctx` before anything else.
-- `clear-first`: reply with only "This chat is at <N>k tokens<, and already has <open id>>. Run `/clear`, then `/gwstack <the ask>`." and stop. If the user answers "continue here", go on.
+- `clear-hint`: go on, and say in one line "This chat is at <N>k tokens. `/clear` before a new task would save tokens." Never stop or wait for it.
 - `ok`: go on.
 Follow-ups on the open id skip this check.
 
@@ -44,7 +44,7 @@ Small is the default: do it now. Only a big task gets the full steps. Judge the 
 
 In doubt between the two, and nothing in the Feature list is clearly true: Tweak. The user can overrule: "just do it" skips the plan and the questions, "plan it" gives the full steps. "Just do it" never skips the "Always ask first" list in Stop rules, `gp risky` or the checks.
 
-A tweak that turns out to match the Feature list while you work becomes a Feature, unless the user said "just do it": stop, say why in one line, brainstorm if it is now a new idea, then plan. After any other tweak run `gp risky` and handle its answer as in step 3.
+A tweak that turns out to match the Feature list while you work becomes a Feature, unless the user said "just do it": stop, say why in one line, brainstorm if it is now a new idea, then plan. After any other tweak run `gp risky` and do the self-check from step 3, also when it says `review`: no subagent for a tweak.
 
 ## Brainstorm
 For a Feature that is a new idea, before any plan. The user types what they want in their own words; you help turn it into a clear idea. No plan mode, no plan file and no edits yet. Skip it for tweaks, bug fixes and follow-ups on the open id.
@@ -78,11 +78,12 @@ Claude Code's own plan-mode file is the approval copy: full context and reasonin
      Context and reasoning may go above them; they stay in the plan-mode file only.
    - Do not ask "Approve?" in text: the plan-mode prompt is the approval. Reject, or feedback on the prompt, is not approval. On feedback, update the plan and call ExitPlanMode again with the whole plan, changed lines marked.
    - After approval, run `gp new <id>`. If it prints MISSING, fill that section with `gp note`. Then go to step 3. No long spec; if the repo uses OpenSpec, use it only when the user asks.
-3. **Build.** If the plan's Security section names topics, run `gp rules` for them first. The smallest complete change, in the project's existing style. Touch only what the task needs. Run typecheck, lint or build, showing only failures. Then run `gp files <id>`, `gp status <id> built`, `gp risky` and `gp ctx --after-build`.
-   - `risky: self-check` or `review`: run `gp rules` for the topics it named that are not loaded yet, check your own diff against them and fix what breaks a rule. A match can be harmless; then move on without comment. If a real one is missing from the plan's Security section, add it and an abuse case with `gp note`.
-   - `risky: review`, after the self-check: say "Built. This touches <the serious topics and files it named>. Want one fresh review of the diff first?" and wait. Only after their yes, start one general-purpose subagent with the plan file path, `git diff` plus the new untracked files, and the `gp rules` command for those topics. Ask for real bugs and security holes only: each hole needs who the attacker is, the input they send, the path through the code to the damage, and the smallest fix; no path, no finding. Report its findings in a short table and fix only what they agree to. After the review, or their no, go on below.
-   - `test-here` (150k or less): say "Built. Testing now." and go straight to step 4 in this chat, following [test.md](test.md). The user types nothing.
-   - `test-subagent` (over 150k): say "Built. Testing in a subagent now." and follow "Testing in a subagent" in [test.md](test.md). The user types nothing. Only if a subagent can't be started, end with: "Built. Run `/clear`, then `/gwstack test <id>`."
+3. **Build.** Run `gp ctx --step` first. `subagent`, and the build is long (about 10 tool calls or more): follow Build in [subagents.md](subagents.md). Otherwise build here. If the plan's Security section names topics, run `gp rules` for them first. The smallest complete change, in the project's existing style. Touch only what the task needs. Run typecheck, lint or build, showing only failures. Then run `gp files <id>`, `gp status <id> built`, `gp risky` and `gp ctx --step`.
+   - `risky: self-check` or `review`: run `gp rules` for the topics it named that are not loaded yet, check your own diff against them and fix what breaks a rule. A match can be harmless; then move on without comment. If a real one is missing from the plan's Security section, add it and an abuse case with `gp note`. If a build subagent did this check, use its answer.
+   - `risky: review`, after the self-check, when a serious match is real: one fresh review by a subagent, without asking. Follow Review in [subagents.md](subagents.md), then go on below. All serious matches harmless: say so in one line and skip it.
+   - `here`, or few and quick scenarios: say "Built. Testing now." and go straight to step 4 in this chat, following [test.md](test.md). The user types nothing.
+   - `subagent` (over 150k), and testing is long: follow Test in [subagents.md](subagents.md). The user types nothing.
+   - `unknown`: treat it as `here`.
 4. **Test**, 5. **Fix**, 6. **Eye test** (the user decides): see [test.md](test.md).
 7. **Done** (the user decides): see [ship.md](ship.md).
 
@@ -97,9 +98,9 @@ Loops: the brainstorm repeats until the user agrees with the idea; 2 repeats unt
 
 ## Usage rules
 Every step rereads the whole chat, so keep it small:
-- One task per chat. The Start check enforces it.
+- One task per chat is cheapest, but never required. The Start check gives a hint.
 - Show only the end and the failures of long command output (`| tail -40`, quiet flags).
 - Cheapest check first: command or API call, then page text, console and network, then a screenshot only when looks matter.
 - Read the parts of a file you need, not whole large files.
-- No subagents unless the user asks, with two exceptions: the test subagent when step 3 says `test-subagent` (start it without asking), and the risky-change review in step 3 (offer it, wait for their yes).
+- Subagents only where [subagents.md](subagents.md) allows them, or when the user asks. In a small chat they cost more than they save.
 - No long recaps. A table or a one-line status is enough.

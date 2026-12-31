@@ -12,4 +12,4 @@
    - Add the commit to the plan file: `gp status <id> done "committed <hash>"`.
 3. **Summary line.** Offer one line the user can paste, for example "Done: <what> (<id>)".
 4. **Deploy** only when the user asks. Confirm the environment (staging or production) first.
-5. Suggest `/clear` before the next task.
+5. Say in one line that `/clear` before the next task saves tokens. It is optional.

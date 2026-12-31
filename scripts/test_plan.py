@@ -127,11 +127,12 @@ with tempfile.TemporaryDirectory() as TMP:
     run(a, "status", "dark", "done", chat="c1")
     assert not os.path.exists(os.path.join(HOME, "chats", "c1"))
 
-    # ctx after a build: the same chat up to 150k tokens, a subagent above it
-    for tokens, want in ((150_000, "test-here"), (150_001, "test-subagent")):
+    # ctx: a hint over 100k before a new task, a subagent over 150k for a long step
+    for tokens, args, want in ((100_000, [], "ok"), (100_001, [], "clear-hint"),
+                               (150_000, ["--step"], "here"), (150_001, ["--step"], "subagent")):
         write(HOME, "projects/p/big.jsonl", json.dumps(
             {"type": "assistant", "message": {"usage": {"cache_read_input_tokens": tokens}, "content": []}}))
-        assert f"-> {want}\n" in run(a, "ctx", "--after-build", chat="big")
+        assert f"-> {want}\n" in run(a, "ctx", *args, chat="big")
 
     # setup: adds the hook once, keeps the other settings, never rewrites a file it can't read
     settings = write(HOME, "settings.json", '{"model": "é", "hooks": {"SessionStart": [{"hooks": []}], "Stop": []}}')
